@@ -1,8 +1,9 @@
 // The Archive Trials: the assessment chapter. Ten Examiners, one for each grade 3 skill area (see AREAS in js/learning.js).
 // Each asks 8 questions from the assessment bank (data/assessment_math.js, data/assessment_ela.js) with no hints and no
-// explanations, and the report then rates each area. The guide is Susie King Taylor, a real person: she speaks only through
-// cards of her own documented words (data/quotes.js, ids taylor_01 to taylor_05) and the research facts cw60 to cw62. The
-// Examiners are made-up helpers with role titles and state no history.
+// explanations, and the report then rates each area. The guide is Susie King Taylor, a real person: she speaks to the child in
+// first person (plain orders and the research fact cw61, which is on a card in this level), and her documented words are on
+// cards (data/quotes.js, ids taylor_01 to taylor_05). The facts cw60 and cw62 are narrated. The Examiners are made-up helpers
+// with role titles and state no history.
 window.LEVELS.push({
   id: 'assessment', title: 'The Archive Trials', year: '',
   guide: 'Susie King Taylor',
@@ -35,13 +36,15 @@ window.LEVELS.push({
     { flag: 't_grammar', text: 'Visit the Examiners in the hall: a blue coat for math and a brown coat for reading.' },
   ],
   intro: [
-    'Walk up to an Examiner and press ✕. Only a math Trial and a reading Trial are open at a time. Do them, take the way out, play the next chapter, and the next ones open. Your place is saved after each Trial.',
+    'Walk up to an Examiner and press X. Only a math Trial and a reading Trial are open at a time. Do them, take the way out, play the next chapter, and the next ones open. Your place is saved after each Trial.',
     'Susie King Taylor was born enslaved in Liberty County, Georgia, in 1848. She learned to read at secret schools in Savannah, even though Georgia law did not allow Black children to be taught.',
-    'She is a real person, so she does not talk to you. You read her own words on a card, with the date and where they come from.',
+    { who: 'Susie King Taylor', text: 'Welcome to the Archive Trials, scout. I am Susie King Taylor. Each Examiner asks you 8 questions. Take your time.' },
+    { who: 'Susie King Taylor', text: 'Here are my own words about going to school in Savannah.' },
     { quote: 'taylor_01', note: 'prevent: stop.' },
   ],
   outro: [
-    'Every Trial is complete. Open "Progress report" in the menu to see the rating for each skill.',
+    { who: 'Susie King Taylor', text: 'Well done, scout. Every Trial is complete. Open "Progress report" in the menu to see the rating for each skill.' },
+    { who: 'Susie King Taylor', text: 'In April 1862, when I was about 13, I escaped to St. Simons Island, Georgia. There I taught 40 children in a day school and taught grown-ups at night.' },
     'Susie King Taylor spent three years with a regiment of Black Union soldiers as a nurse and laundress. She also taught many of the soldiers to read and write when they were off duty.',
     { quote: 'taylor_03' },
   ],

@@ -1,7 +1,8 @@
 // Tutorial level and the pattern chapter for the real-guides rewrite (.workspace/notes/real_guides_rewrite_pattern.md).
-// The guide is Baron von Steuben. He speaks only through cards of his own documented words (data/quotes.js, ids
-// steuben_01 to steuben_05); the Drill Sergeant, the Cook and the Camp Clerk are made-up helpers with role titles and
-// ask for the work. The setting states no history beyond the two facts on the cards (rw48 and ww2_032).
+// The guide is Baron von Steuben. He speaks to the child in first person: plain orders, the research fact rw48, and cards of
+// his own documented words (data/quotes.js, ids steuben_01 to steuben_05). The Drill Sergeant, the Cook and the Camp Clerk are
+// made-up helpers with role titles and ask for the work. The setting states no history beyond the two facts on the cards
+// (rw48 and ww2_032).
 window.LEVELS.push({
   id: 'training_camp', title: 'Training Camp', year: '',
   guide: 'Baron von Steuben',
@@ -33,11 +34,16 @@ window.LEVELS.push({
   ],
   intro: [
     'Welcome to Training Camp. Move with the stick or the D-pad.',
-    'Press ✕ next to a person to talk. Press ▢ to send out a Compass pulse.',
-    'Baron von Steuben stands on the drill field. He is a real person, so he does not talk to you. You read his own words on a card, with the date and where they come from.',
+    'Press X next to a person to talk. Press Square to send out a Compass pulse.',
+    'Baron von Steuben stands on the drill field.',
+    { who: 'Baron von Steuben', text: 'Welcome, scout. I am Baron von Steuben. Talk to the Drill Sergeant, the cook and the Camp Clerk. Then cross the practice field and pick up the map case.' },
+    { who: 'Baron von Steuben', text: 'Read these words from my handbook first.' },
     { quote: 'steuben_01', note: 'company: a group of soldiers. charge: care.' },
   ],
-  outro: ['Training complete. You are ready for your first mission.'],
+  outro: [
+    { who: 'Baron von Steuben', text: 'Training complete, scout. You are ready for your first mission.' },
+    { who: 'Baron von Steuben', text: 'Good luck.' },
+  ],
   ents: {
     // Writing desk (js/writing.js, `write` in LEVEL_FORMAT.md): the Camp Clerk's dispatch desk. The orders are fictional.
     $: { kind: 'npc', name: 'Camp Clerk', look: { coat: '#6a5a3a', trim: '#e8d9a8', hat: '#222222', pants: '#444444' },
@@ -64,9 +70,12 @@ window.LEVELS.push({
       quiz: { subject: 'ela', n: 2, title: 'Supply note' }, flag: 'read',
       reward: [{ who: 'Cook', text: 'Thank you! Supper will be on time tonight.' }, { quote: 'steuben_02' }],
       after: [{ who: 'Cook', text: 'Supper is at six.' }] },
-    // The guide: a real person. No lines of his own, only cards of his documented words (see LEVEL_FORMAT.md).
+    // The guide: a real person. He speaks first-person orders and the research fact, then the card of his documented words (see LEVEL_FORMAT.md).
     v: { kind: 'npc', name: 'Baron von Steuben', real: true, look: { coat: '#24407a', trim: '#e8d9a8', hat: '#1c1c1c', pants: '#f2efe6', skin: '#e6bf9c' },
+      lines: [{ who: 'Baron von Steuben', text: 'Good to see you, scout. I am a former Prussian officer. I trained the soldiers at Valley Forge and wrote a handbook for the army.' }],
       quote: 'steuben_05', flag: 'met_steuben',
+      reward: [{ who: 'Baron von Steuben', text: 'Now go and talk to the Drill Sergeant. Answer his number questions.' }],
+      after: [{ who: 'Baron von Steuben', text: 'Go on, scout. The Drill Sergeant, the cook and the Camp Clerk need your help.' }, { quote: 'steuben_05' }],
       fact: { id: 'rw48', text: 'Baron von Steuben, a former Prussian officer, trained the soldiers at Valley Forge and wrote a handbook for the army.', src: 'https://www.nps.gov/vafo/learn/historyculture/valley-forge-history-and-significance.htm' } },
     g: { kind: 'barrier', requires: 'drill', locked: ['The gate is shut. The Drill Sergeant has the key.'] },
     e: { kind: 'enemy', hp: 2, look: { coat: '#b8b8b8', hat: '#c33', pants: '#444' } },

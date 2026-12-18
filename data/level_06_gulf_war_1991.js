@@ -1,7 +1,8 @@
 // Level 6: Gulf War (1990-1991). Every historical statement and number comes from
 // research/facts/gulf_war_1991.json; fact ids are given on each card and question.
-// The guide is George H. W. Bush. He speaks only through cards of his own documented words (data/quotes.js, ids
-// bush_01 to bush_05); the helpers carry role titles and ask for the work. Real people on the map (McCaffrey, Cornum,
+// The guide is George H. W. Bush. He speaks to the child in first person (facts from the research file and plain orders
+// only) and his own documented words are on quote cards (data/quotes.js, ids bush_01 to bush_05); the helpers have role
+// titles and ask for the work. Real people on the map (McCaffrey, Cornum,
 // Schwarzkopf, Khalid, Nunn) are fact cards only, since quotes.json holds no words of theirs.
 // Four areas: the port of Savannah, Georgia, August 1990 (north-west); a Saudi Arabian desert camp
 // (north-east); the Kuwait border defenses, February 1991 (south-east); Kuwait City (south, middle)
@@ -69,8 +70,10 @@ window.LEVELS.push({
   intro: [
     'The Gulf War began on August 2, 1990, when Iraq invaded its small neighbor, Kuwait. Forces from 34 countries worked together to free Kuwait.',
     'You begin in Georgia, at the port of Savannah, in August 1990. Soldiers from Fort Stewart are loading their tanks and trucks onto ships.',
-    { who: 'Tock', text: 'If a sentry blocks your way, press ▢ to send a Compass pulse.' },
-    'President George H. W. Bush is the guide for this chapter. He is a real person, so he does not talk to you. You read his own words on a card, with the date and where they come from.',
+    { who: 'Tock', text: 'If a sentry blocks your way, press Square to send a Compass pulse.' },
+    'President George H. W. Bush is the guide for this chapter.',
+    { who: 'George H. W. Bush', text: 'Hello, scout. I was President of the United States during this war.' },
+    { who: 'George H. W. Bush', text: 'Your first job is at the port of Savannah. Find the mail sack on the road and take it to the Mail Clerk at the tents.' },
     { quote: 'bush_03' },
   ],
   outro: [
@@ -79,6 +82,7 @@ window.LEVELS.push({
     'Back in Georgia, on March 16, 1991, about 300,000 people filled downtown Savannah for the St. Patrick\'s Day Parade. The 165th Supply Company from Savannah was the last Georgia Guard unit to come home.',
     'You carried mail, fuel counts and directions, and you changed nothing.',
     'The war cost lives on both sides. The 24th Infantry Division from Fort Stewart, Georgia, lost 16 soldiers. A memorial at Fort Stewart honors them.',
+    { who: 'George H. W. Bush', text: 'Thank you for walking this war with me, scout. Read what I said to the country on February 27, 1991.' },
     { quote: 'bush_05' },
   ],
   ents: {
@@ -103,9 +107,15 @@ window.LEVELS.push({
       lines: ['A page from the Book of Record tells about Major General Barry McCaffrey. He commanded the 24th Infantry Division from Fort Stewart, Georgia.'],
       fact: { id: 'gw048', src: 'https://gaports.com/blog/georgia-ports-provided-key-gateway-for-operation-desert-shield/',
         text: "Major General Barry McCaffrey commanded the 24th Infantry Division from Fort Stewart, Georgia. As the division left he said, 'The Army is on the move.'" } },
-    // The guide: a real person. No lines of his own, only a card of his documented words (see LEVEL_FORMAT.md).
+    // The guide: a real person. He speaks facts from the research file and plain orders, then the card of his documented words.
     W: { kind: 'npc', name: 'President George H. W. Bush', real: true, ground: 'P', look: { coat: '#2f3f5f', trim: '#e8e2d0', hat: '#2f3f5f', pants: '#3a3a44', skin: '#e8bc98' },
+      lines: [
+        { who: 'George H. W. Bush', text: 'Hello again, scout. I listed my goals for this war.' },
+        { who: 'George H. W. Bush', text: "Iraq must leave Kuwait completely. Kuwait's own government must return. The Middle East must be safe. Americans overseas must be protected." },
+      ],
       quote: 'bush_02', flag: 'met_bush',
+      reward: [{ who: 'George H. W. Bush', text: 'Now find the mail sack on the road and take it to the Mail Clerk at the tents. Go on, scout.' }],
+      after: [{ who: 'George H. W. Bush', text: 'Keep going, scout. The next job is waiting for you.' }, { quote: 'bush_02' }],
       fact: { id: 'gw005', src: 'https://millercenter.org/president/bush/foreign-affairs',
         text: "President Bush listed his goals: Iraq must leave Kuwait completely, Kuwait's own government must return, the Middle East must be safe, and Americans overseas must be protected." } },
     f: { kind: 'item', flag: 'tag', ground: '_',

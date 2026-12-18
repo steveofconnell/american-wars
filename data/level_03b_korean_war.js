@@ -76,8 +76,9 @@ window.LEVELS.push({
     'President Truman sent American forces to help South Korea as part of a United Nations effort. Fifteen other nations also sent troops.',
     'This war lasted three years and took the lives of millions of soldiers and civilians.',
     'You will carry mail, count supplies, read maps and work the radio. You keep the rank you earned on the last page: Pathfinder.',
-    'Your first stop is the port of Pusan, in August 1950. If a sentry blocks your way, press ▢ to send a Compass pulse.',
-    'President Harry S. Truman is a real person, so he does not talk to you. He stands by the harbor, where the Compass shows him. You read his own words on a card, with the date and where they come from.',
+    'Your first stop is the port of Pusan, in August 1950. If a sentry blocks your way, press Square to send a Compass pulse.',
+    { who: 'Harry S. Truman', text: 'Welcome, scout. I am Harry S. Truman, the President. I sent American forces to help South Korea as part of a United Nations effort.' },
+    { who: 'Harry S. Truman', text: 'At Pusan, find the missing sack of letters and bring it to Corporal Ellis. Then help Sergeant Okafor count the cargo.' },
     { quote: 'truman_04' },
   ],
   outro: [
@@ -86,6 +87,7 @@ window.LEVELS.push({
     'This war cost many lives. Of the Americans who served in the Korean War area, 33,739 died in battle and 2,835 died there in other ways. In all, the war took the lives of millions of soldiers and civilians.',
     'In Washington, D.C., a Wall of Remembrance lists more than 36,000 Americans and more than 7,000 Korean soldiers who served with the U.S. Army and died in the war.',
     'You carried letters, charts, supplies and papers, and you changed nothing. You are still a Pathfinder.',
+    { who: 'Harry S. Truman', text: 'Thank you, scout. You helped at every stop, from Pusan to Panmunjom.' },
     { quote: 'truman_02' },
   ],
   ents: {
@@ -156,8 +158,11 @@ window.LEVELS.push({
       lines: ['A dented canteen lies at the edge of the Pusan line. Your Compass glows softly.',
         'It brings a memory of Luther H. Story, a soldier from Buena Vista, Georgia. On September 1, 1950, near the Naktong River, he was hurt, and he stayed behind to cover his company as it moved back.'],
       fact: { text: 'Luther H. Story was from Buena Vista, Georgia. On September 1, 1950, near the Naktong River in Korea, he was 19 and served in the 9th Infantry Regiment, 2nd Infantry Division. He was hurt, and he stayed behind to cover his company as it moved back. He was killed that day and was awarded the Medal of Honor. In 2023 his remains were identified, and he was laid to rest at Andersonville National Cemetery in Georgia.', src: 'https://www.army.mil/article/266151/army_medal_of_honor_recipient_and_korean_war_veteran_remains_identified', id: 'kw_102' } },
-    // The guide: a real person. No lines of his own, only cards of his documented words (see LEVEL_FORMAT.md).
+    // The guide: a real person. He speaks plain orders and facts from the research file, then the card of his documented words (see LEVEL_FORMAT.md).
     '6': { kind: 'npc', name: 'President Harry S. Truman', real: true, look: { coat: '#3a3f4a', trim: '#e8e0d0', hat: '#2a2a2a', pants: '#3a3f4a', skin: '#e6c3a5' },
+      lines: [{ who: 'Harry S. Truman', text: 'Hello again, scout. Help the people on the map. Each one sends you on to the next place.' }],
+      reward: [{ who: 'Harry S. Truman', text: 'Thank you for your work, scout. Keep going until the page is bright.' }],
+      after: [{ who: 'Harry S. Truman', text: 'Keep going, scout. The Compass is waiting.' }],
       quote: 'truman_03', flag: 'met_truman',
       fact: { text: 'President Harry S. Truman sent American forces to help South Korea as part of a United Nations effort. He named General Douglas MacArthur as the commander. Fifteen other nations also sent troops.', src: 'https://www.archives.gov/education/lessons/korean-conflict', id: 'kw_009' } },
     '1': { kind: 'barrier', requires: 'supplies', ground: '=', locked: ['The gate is shut. Sergeant Okafor needs the cargo counted first.'] },

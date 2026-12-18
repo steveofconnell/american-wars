@@ -52,7 +52,7 @@
     // The codename rite, run by the Keeper (no name, no past) in the dark Archive (engine.js namingCeremony). Lines without
     // {name} or {fullname} can have recorded voices; the few that name the scout are kept short. Order: opening, then for
     // each part its lines, the pick and the line after it, then beforeReveal, the whole name, afterReveal (the Keeper's
-    // lead-in and Steuben's card, a `quote` beat), oathLead, the oath (held ✕ seals it and writes the codename to the
+    // lead-in and Steuben's card, a `quote` beat), oathLead, the oath (held X seals it and writes the codename to the
     // save), sealed, the Roll of Scouts with rollLine, and charge.
     rite: {
       opening: [
@@ -95,7 +95,7 @@
       ],
       oathHeader: 'I, {fullname}, promise:',
       oath: K('I will tell what is true. I will be careful with the past. I will be kind to the people I meet there. I will help, and I will not try to change what happened. I will come home and remember.'),
-      hold: 'Hold ✕ to seal your oath',
+      hold: 'Hold X to seal your oath',
       sealed: [
         N('The Compass gives one bright tick. The Book turns back to its very first page, the Roll of Scouts.'),
       ],

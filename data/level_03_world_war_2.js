@@ -66,14 +66,17 @@ window.LEVELS.push({
   intro: [
     'The page for World War II is fading. This war reached around the world. It was the largest and most destructive war in history.',
     'The Compass does not go in order. It goes where the page is faintest. It will carry you from a bomber plant in Georgia to the Georgia coast, then to England, then to the beaches of Normandy, France.',
-    'Carry, count, read and report. For this mission your title is Supply Runner. Press ▢ to send a Compass pulse. Two pulses make an opponent drop back.',
-    'General Dwight D. Eisenhower commanded the D-Day invasion. He is a real person, so he does not talk to you. You read his own words on a card, with the date and where they come from.',
+    'Carry, count, read and report. For this mission your title is Supply Runner. Press Square to send a Compass pulse. Two pulses make an opponent drop back.',
+    { who: 'Dwight D. Eisenhower', text: 'Welcome, scout. I am General Dwight D. Eisenhower. In December 1943 I was put in charge of the invasion of Normandy.' },
+    { who: 'Dwight D. Eisenhower', text: 'Your first stop is Marietta, Georgia. Find the box of rivets and bring it to Mae on the bomber line.' },
+    { who: 'Dwight D. Eisenhower', text: 'Then read the ration notice at the store and get your supper. Follow the Compass from there.' },
     { quote: 'eisenhower_01' },
   ],
   outro: [
     'The page is bright again. On June 6, 1944, Allied soldiers landed on the beaches of Normandy, France. That day is called D-Day.',
     'After D-Day the war in Europe went on for 11 more months, until Germany surrendered on May 7, 1945. The war against Japan went on after that. Japan signed its surrender on September 2, 1945, and that ended World War II.',
     'Many people did not come home.',
+    { who: 'Dwight D. Eisenhower', text: 'Thank you, scout. Bad weather delayed the attack by one day. Then I gave the order to go, and the invasion began on June 6, 1944.' },
     'You found the way and marked it for others. Your new rank is Pathfinder.',
     { quote: 'eisenhower_03' },
   ],
@@ -168,8 +171,11 @@ window.LEVELS.push({
     o: { kind: 'npc', name: 'Captain Hale', look: { coat: '#6b5f3f', trim: '#d8c9a0', hat: '#5a5034', pants: '#8a7f66' }, flag: 'weather',
       lines: [{ who: 'Captain Hale', text: 'I am the weather officer. The weather over the sea has been bad. The attack has been put off by one day.' }, { who: 'Captain Hale', text: 'Here is the newest weather report. Take it to the staff officer by the General\'s tents, at the east end of the base.' }],
       after: [{ who: 'Captain Hale', text: 'The report is wanted at the General\'s tents, to the east.' }] },
-    // The guide: a real person. No lines of his own, only cards of his documented words (see LEVEL_FORMAT.md).
+    // The guide: a real person. He speaks plain orders and facts from the research file, then the card of his documented words (see LEVEL_FORMAT.md).
     i: { kind: 'npc', name: 'General Dwight D. Eisenhower', real: true, look: { coat: '#5a5236', trim: '#d4b84a', hat: '#4a4430', pants: '#8c8468', skin: '#e6c3a5' },
+      lines: [{ who: 'Dwight D. Eisenhower', text: 'Hello again, scout. Help the people on the map. Each one sends you on to the next place.' }],
+      reward: [{ who: 'Dwight D. Eisenhower', text: 'Thank you for your work, scout. Keep going until the page is bright.' }],
+      after: [{ who: 'Dwight D. Eisenhower', text: 'Keep going, scout. The Compass is waiting.' }],
       quote: 'eisenhower_05', flag: 'met_eisenhower',
       fact: { text: 'General Dwight D. Eisenhower was put in charge of the invasion of Normandy in December 1943. Bad weather delayed the attack by one day. Then he gave the order to go, and the invasion began on June 6, 1944.', src: 'https://www.nps.gov/articles/general-eisenhower.htm', id: 'ww2_061' } },
     '2': { kind: 'npc', name: 'Staff Officer', look: { coat: '#5a5236', trim: '#d4b84a', hat: '#4a4430', pants: '#8c8468', skin: '#c99a76' }, requires: 'weather', flag: 'order',

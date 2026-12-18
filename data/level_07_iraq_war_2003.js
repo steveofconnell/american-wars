@@ -1,8 +1,8 @@
 // Level 7: Iraq War (2003-2011). Every historical statement and number comes from
 // research/facts/iraq_war_2003.json; fact ids are given on each card and question.
-// The guide is Major General Buford Blount III. quotes.json holds no words of his, so he appears as a page of sourced facts
-// only, and the level sets no `guide` field (the validator would then ask for a quote card). Real people on the map
-// (Blount, Johnson, Perkins, Smith) are fact pages; the helpers carry role titles and ask for the work.
+// The guide is Major General Buford Blount III. quotes.json holds no words of his, so he has no quote card: he speaks facts
+// from the research file and plain orders, and the level sets no `guide` field (the validator would then ask for a quote
+// card). Other real people on the map (Johnson, Perkins, Smith) are fact pages; the helpers have role titles and ask for the work.
 // Four areas: the Kuwaiti desert camp, March 2003 (south-west), the port of Umm Qasr (south-east),
 // Highway 8 and Firdos Square in Baghdad, April 2003 (north-east, with a clinic district, September 2003),
 // and the Green Zone on election day, January 30, 2005 (north-west). The Euphrates runs across the middle
@@ -66,7 +66,9 @@ window.LEVELS.push({
     'In March 2003 the United States and a coalition of other countries went to war in Iraq. United States leaders said Iraq had weapons of mass destruction. After the invasion, no stockpiles of those weapons were found.',
     'This war cost many lives, American and Iraqi.',
     'You begin in the Kuwaiti desert, near the border with Iraq, where the troops are gathering.',
-    'Major General Buford Blount III is the guide for this chapter. He commanded the 3rd Infantry Division, based at Fort Stewart, Georgia. He is a real person, so he does not talk to you. You read true facts about him.',
+    'Major General Buford Blount III is the guide for this chapter. He commanded the 3rd Infantry Division, based at Fort Stewart, Georgia.',
+    { who: 'Major General Buford Blount III', text: 'Hello, scout. I commanded the 3rd Infantry Division, and I will send you on your first jobs.' },
+    { who: 'Major General Buford Blount III', text: 'Your first job is in this camp. Help the Supply Sergeant count the MRE cases.' },
     { who: 'Tock', text: 'If a sentry blocks your way, press \u25a2 to send a Compass pulse.' },
   ],
   outro: [
@@ -74,6 +76,7 @@ window.LEVELS.push({
     'Fighting went on for years after Baghdad fell, and in 2006 the fighting between groups inside Iraq became a crisis. In 2007 the United States sent more than 20,000 extra troops, called the surge. The last American soldiers left Iraq on December 18, 2011.',
     'A little over 4,400 Americans and nearly 100,000 Iraqis were killed in more than eight years of conflict.',
     'The 3rd Infantry Division is based at Fort Stewart, Georgia. Families waited at home during long deployments. On September 12, 2003, President Bush came to Fort Stewart to thank the division, and Major General Blount accepted the Presidential Unit Citation for it.',
+    { who: 'Major General Buford Blount III', text: 'Well done, scout. Thank you for your help.' },
     'You counted, carried and read, and you changed nothing. Every page of the Book of Record is restored.',
   ],
   ents: {
@@ -97,8 +100,14 @@ window.LEVELS.push({
       ],
       after: ['The meals are counted. The Convoy Navigator is by the east road, waiting for the tracker screen.'],
       fact: { text: 'Soldiers in the field ate MREs, packaged meals that need no kitchen. Each one has a main dish, a side, a snack or dessert, crackers or bread, a drink mix and a plastic spoon.', src: 'https://en.wikipedia.org/wiki/Meal,_Ready-to-Eat', id: 'f26' } },
-    b: { kind: 'item', flag: 'page_blount',
-      lines: ['A page from the Book of Record tells about Major General Buford Blount III. He commanded the 3rd Infantry Division, based at Fort Stewart, Georgia.'],
+    // The guide: a real person with no quote card. He speaks a fact from the research file and plain orders.
+    b: { kind: 'npc', name: 'Major General Buford Blount III', real: true, look: { coat: '#c2ad7f', trim: '#c8b060', hat: '#8f7c52', pants: '#c2ad7f', skin: '#e8bc98' }, flag: 'page_blount',
+      lines: [
+        { who: 'Major General Buford Blount III', text: 'Hello again, scout. I commanded the 3rd Infantry Division, based at Fort Stewart, Georgia.' },
+        { who: 'Major General Buford Blount III', text: "In 2003 the division led the Army's drive from Kuwait to Baghdad." },
+      ],
+      reward: [{ who: 'Major General Buford Blount III', text: 'Now find the Supply Sergeant in this camp. Help him count the MRE cases. Go on, scout.' }],
+      after: [{ who: 'Major General Buford Blount III', text: 'Keep going, scout. The next job is waiting for you.' }],
       fact: { text: 'The 3rd Infantry Division is based at Fort Stewart, Georgia. In 2003 it led the Army\'s drive from Kuwait to Baghdad.', src: 'https://www.dvidshub.net/news/printable/533042', id: 'f61' } },
     c: { kind: 'item', flag: 'page_johnson',
       lines: ['A page from the Book of Record tells about Shoshana Johnson, an Army cook with the 507th Maintenance Company.'],

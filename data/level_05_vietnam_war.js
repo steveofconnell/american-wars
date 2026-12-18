@@ -2,9 +2,10 @@
 // research/facts/vietnam_war.json; fact ids are given on each card and question.
 // Three areas: a base camp near Da Nang (west), the Mekong Delta (middle) and
 // the streets around the U.S. Embassy in Saigon, April 1975 (east).
-// Real-guides rewrite (.workspace/notes/real_guides_rewrite_pattern.md): the guide is Max Cleland of Atlanta and Lithonia,
-// Georgia. He speaks only through cards of his own documented words (data/quotes.js, ids cleland_01 to cleland_05).
-// The helpers have role titles and ask for the work; the real people named in the research file are on fact cards.
+// Real-guides rewrite (.workspace/notes/real_guides_speak_brief.md): the guide is Max Cleland of Atlanta and Lithonia,
+// Georgia. He speaks to the child in first person (facts from research/facts/vietnam_war.json and plain orders only) and
+// his own documented words are on quote cards (data/quotes.js, ids cleland_01 to cleland_05).
+// The helpers have role titles and ask for the work; the other real people named in the research file are on fact cards.
 (function () {
 window.LEVELS.push({
   id: 'vietnam_war', title: 'Vietnam War', year: '1955-1975',
@@ -69,8 +70,10 @@ window.LEVELS.push({
     'This page of the Book of Record is the Vietnam War. In 1954 Vietnam was split in two. A Communist government held the north. A government backed by the United States held the south.',
     'American leaders feared that Communism would spread across Asia, so the United States helped South Vietnam. Vietnam was 7,000 miles from American shores.',
     'Two Georgians had a say. Dean Rusk, who went to school in Atlanta, was secretary of state. Senator Richard Russell, born in Winder, Georgia, was against a land war in Southeast Asia.',
-    'Your guide is Max Cleland, who was born in Atlanta and grew up in Lithonia, Georgia. He was an Army captain in Vietnam. He is a real person, so he does not talk to you. You read his own words on a card.',
-    'You will carry mail, count supplies and work the radio. Your first stop is a base camp near Da Nang. If a sentry blocks your way, press ▢ to send a Compass pulse.',
+    'Your guide is Max Cleland, who was born in Atlanta and grew up in Lithonia, Georgia. He was an Army captain in Vietnam.',
+    { who: 'Max Cleland', text: 'Hello, scout. I was an Army captain in Vietnam, and I will walk this war with you.' },
+    { who: 'Max Cleland', text: 'You will take mail, count supplies and work the radio. Your first stop is a base camp near Da Nang.' },
+    { who: 'Tock', text: 'If a sentry blocks your way, press Square to send a Compass pulse.' },
     { quote: 'cleland_01' },
   ],
   outro: [
@@ -81,6 +84,7 @@ window.LEVELS.push({
     'Sergeant Rodney M. Davis, a Marine from Macon, Georgia, threw himself on an enemy grenade that landed in his trench. He gave his life for his fellow Marines and was awarded the Medal of Honor after his death. A Navy frigate was later named for him.',
     'In Atlanta, the Georgia War Veterans Memorial Complex is one place that remembers this war. In 2015 Georgia began offering all Vietnam veterans a certificate of honor for their service.',
     'After he was hurt in Vietnam, Max Cleland received the Silver Star and the Soldier\'s Medal. In 1970 he became the youngest member of the Georgia senate, and he later became a U.S. senator from Georgia. In a 2009 interview he spoke about public service after the war.',
+    { who: 'Max Cleland', text: 'Thank you for walking this war with me, scout. Here are my own words.' },
     { quote: 'cleland_03' },
     { quote: 'cleland_04' },
   ],
@@ -108,9 +112,15 @@ window.LEVELS.push({
       ],
       after: [{ who: 'Mail Clerk', text: 'Every letter is sorted. The supply sergeant is by the crates near the fence.' }],
       fact: { text: 'Most ground troops served in Vietnam for one year. Many kept a countdown calendar and marked off each day until they could go home.', src: 'https://www.atlantahistorycenter.com/exhibitions/more-than-self-living-the-vietnam-war/being-there/', id: 'vn_045' } },
-    // The guide: a real person. No lines of his own, only cards of his documented words (see LEVEL_FORMAT.md).
+    // The guide: a real person. He speaks facts from the research file and plain orders, then the card of his documented words.
     b: { kind: 'npc', name: 'Captain Max Cleland', real: true, look: { coat: '#5f6b3a', trim: '#c8b060', hat: '#4a5830', pants: '#5f6b3a', skin: '#e8bc98' },
+      lines: [
+        { who: 'Max Cleland', text: 'Hello again, scout. I was born in Atlanta, Georgia, on August 24, 1942.' },
+        { who: 'Max Cleland', text: 'I was an Army captain in Vietnam. I was badly hurt there in 1968. Later I became a United States senator from Georgia.' },
+      ],
       quote: 'cleland_02', flag: 'met_cleland',
+      reward: [{ who: 'Max Cleland', text: 'Now find the mail sack by the crates and take it to the mail clerk. Go on, scout.' }],
+      after: [{ who: 'Max Cleland', text: 'Keep going, scout. The next job is waiting for you.' }, { quote: 'cleland_02' }],
       fact: { text: 'Max Cleland was born in Atlanta, Georgia, on August 24, 1942. He was an Army captain in Vietnam, where he was badly hurt in 1968. Later he became a United States senator from Georgia.', src: 'https://www.georgiaencyclopedia.org/articles/government-politics/max-cleland-1942-2021/', id: 'vn_060' } },
     t: { kind: 'item', flag: 'tag',
       lines: ['A cargo tag from a big airplane. It says the plane is a C-141 StarLifter.'],

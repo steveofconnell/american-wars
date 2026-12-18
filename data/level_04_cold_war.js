@@ -69,7 +69,9 @@ window.LEVELS.push({
   intro: [
     'This page of the Book of Record is the Cold War. The Cold War was a long contest between the United States and the Soviet Union. The two countries competed and prepared for war, but they did not fight each other directly.',
     'In June 1948 the Soviet Union answered a change of money in West Berlin by blocking the roads, railroads and waterways into the city. Planes brought food, clothing, medical supplies and coal.',
-    'You are at Tempelhof Airport in West Berlin, 1948. General Lucius D. Clay, who organized the Berlin Airlift, was born in Marietta, Georgia. He is a real person, so he does not talk to you. You read his own words on a card. If a sentry blocks your way, press ▢ to send a Compass pulse.',
+    'You are at Tempelhof Airport in West Berlin, 1948. If a sentry blocks your way, press Square to send a Compass pulse.',
+    { who: 'Lucius D. Clay', text: 'Welcome, scout. I am General Lucius D. Clay. I organized the Berlin Airlift, and I was born in Marietta, Georgia.' },
+    { who: 'Lucius D. Clay', text: 'First, help the loadmaster count the cargo. Then find the bundle of candy parachutes by the runways and bring it to the airlift pilot.' },
     { quote: 'clay_01' },
   ],
   outro: [
@@ -78,6 +80,7 @@ window.LEVELS.push({
     'On December 25, 1991, the Soviet flag was lowered over the Kremlin for the last time. The Soviet Union broke apart into separate countries, and the Cold War was over.',
     'That same year, Senator Sam Nunn, who grew up in Perry, Georgia, helped write a law. It helped the former Soviet republics take apart their nuclear weapons safely.',
     'These years had losses too. About 65 pilots, crew members and workers lost their lives in accidents during the airlift, and at least 140 people died at the Berlin Wall.',
+    { who: 'Lucius D. Clay', text: 'Thank you, scout. You helped at every stop, from Berlin in 1948 to the Wall in 1989.' },
     'When General Clay left Berlin in 1962, about 750,000 West Berliners came to his farewell rally. In Marietta, Georgia, the Naval Air Station Atlanta next to Dobbins was later named the Lucius D. Clay National Guard Center. In 1974 he remembered the end of the blockade this way.',
     { quote: 'clay_04' },
   ],
@@ -122,8 +125,11 @@ window.LEVELS.push({
       ],
       flag: 'met_tate',
       fact: { text: 'Robins Air Force Base in Warner Robins, Georgia, grew from 3,900 workers in March 1946 to 17,697 workers by December 1952. The Berlin Airlift and the Korean War were the reasons.', src: 'https://www.georgiaencyclopedia.org/articles/government-politics/robins-air-force-base/', id: 'cw_077' } },
-    // The guide: a real person. No lines of his own, only cards of his documented words (see LEVEL_FORMAT.md).
+    // The guide: a real person. He speaks plain orders and facts from the research file, then the card of his documented words (see LEVEL_FORMAT.md).
     e: { kind: 'npc', name: 'General Lucius D. Clay', real: true, look: { coat: '#6a6f45', trim: '#c8b060', hat: '#565a36', pants: '#6a6f45', skin: '#e0b48c' },
+      lines: [{ who: 'Lucius D. Clay', text: 'Hello again, scout. Help the people on the map. Each one sends you on to the next place.' }],
+      reward: [{ who: 'Lucius D. Clay', text: 'Thank you for your work, scout. Keep going until the page is bright.' }],
+      after: [{ who: 'Lucius D. Clay', text: 'Keep going, scout. The Compass is waiting.' }],
       quote: 'clay_02', flag: 'met_clay',
       fact: { text: 'General Lucius D. Clay, who organized the Berlin Airlift, was born in Marietta, Georgia, on April 23, 1897.', src: 'https://www.georgiaencyclopedia.org/articles/history-archaeology/lucius-d-clay-1897-1978', id: 'cw_070' } },
     l: { kind: 'item', flag: 'met_fulton',

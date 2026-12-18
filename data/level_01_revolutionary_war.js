@@ -2,8 +2,8 @@
 // Four real places joined by Chrono Compass gates: Battle Road in Massachusetts (April 1775), Valley Forge in
 // Pennsylvania (1777-1778), Kettle Creek in Georgia (February 1779) and Yorktown in Virginia (fall 1781).
 // Every historical statement and number comes from research/facts/revolutionary_war.json; fact ids are cited.
-// The guide is George Washington, a real person: he speaks only through cards of his own documented words (data/quotes.js, ids
-// washington_01 to washington_06). Every other real person (Steuben, Nancy Hart, Elijah Clarke, the Lafayettes, Peter Salem,
+// The guide is George Washington, a real person: he speaks to the child in first person (plain orders and research facts already
+// on cards in this level) and his documented words are on cards (data/quotes.js, ids washington_01 to washington_06). Every other real person (Steuben, Nancy Hart, Elijah Clarke, the Lafayettes, Peter Salem,
 // Polly Cooper, Samuel Elbert) is narrated from the research facts; the made-up helpers carry role titles and state no history.
 (function () {
   const WAR = 'revolutionary_war';
@@ -93,9 +93,11 @@
       'Your title for this mission is Recruit. Restore the page and you will earn the rank of Scout.',
       'The Compass will take you to four places: the road to Concord in Massachusetts, the winter camp at Valley Forge, Kettle Creek in Georgia, and Yorktown in Virginia.',
       'Remember the rule. You may help, but you may not change what happened. Carry messages, count, measure and read.',
-      'Press ▢ to send a pulse from the Compass. It makes a soldier fall back. It hurts nobody.',
-      'George Washington was the commander of the Continental Army. He is a real person, so he does not talk to you. You read his own words on cards, with the date and where they come from.',
+      'Press Square to send a pulse from the Compass. It makes a soldier fall back. It hurts nobody.',
+      'George Washington was the commander of the Continental Army.',
       'This war cost many lives, so treat the people you meet with respect. It is the night of April 18, 1775. Start at the tavern on Lexington Green.',
+      { who: 'George Washington', text: 'Welcome, scout. I am George Washington. Begin at the tavern on Lexington Green. Talk to the Tavern Keeper and read the riders\' note.' },
+      { who: 'George Washington', text: 'Help the people you meet. Read, count and measure for them, and bring each job back. Read these words I wrote.' },
       { quote: 'washington_01', note: 'formidable: hard to defeat. procures: brings.' },
     ],
     outro: [
@@ -106,6 +108,7 @@
       'The town of Washington, in Wilkes County, Georgia, began as Heard\'s Fort, settled by Stephen Heard in 1773. It was laid out during the Revolution and is said to be the first town in the United States named for George Washington.',
       'People on both sides lost their lives in this war. We honor them by telling what happened truly.',
       'You helped and you changed nothing. That is the work of the Archive. From today your rank is Scout.',
+      { who: 'George Washington', text: 'Well done, scout. You helped the people you met. Read these words I wrote in November 1783.' },
       { quote: 'washington_04', note: 'This is part of a longer sentence.' },
     ],
     ents: {
@@ -337,10 +340,13 @@
           { who: 'British Drummer', text: 'We ask for the fighting to stop.' },
           'You write it down for the Book of Record. Two days later, on October 19, 1781, the British army marches out and lays down its weapons.'],
         flag: 'surrender',
-        after: ['The drum is quiet now. Read the words of General Washington by the Moore House, in the northeast corner of the camp. Your way home is just east of the house.'],
+        after: ['The drum is quiet now. Talk to General Washington by the Moore House, in the northeast corner of the camp. Your way home is just east of the house.'],
         fact: { id: 'rw67', src: 'https://www.nps.gov/york/learn/historyculture/history-of-the-siege.htm', text: 'On October 17, 1781, a British drummer and an officer with a white flag asked for the fighting at Yorktown to stop. The British army marched out and laid down its weapons on October 19, 1781.' } },
       W: { kind: 'npc', name: 'George Washington', real: true, ground: 's', appears: 'surrender', look: { coat: '#1f3566', trim: '#d9c28a', hat: '#1c1c1c', pants: '#e8d9a8', skin: '#e6bf9c' },
+        lines: [{ who: 'George Washington', text: 'Well done, scout. A British drummer and an officer with a white flag asked for the fighting at Yorktown to stop. Read these words from my diary.' }],
         quote: 'washington_06', flag: 'thanks',
+        reward: [{ who: 'George Washington', text: 'Your way home is just east of the Moore House, scout. Safe travels.' }],
+        after: [{ who: 'George Washington', text: 'Walk east to go home, scout. Thank you for your help.' }, { quote: 'washington_06' }],
         fact: { id: 'rw69', src: 'https://www.nps.gov/york/learn/historyculture/history-of-the-siege.htm', text: 'The two sides worked out the surrender at Yorktown in the Moore House, one mile outside the town.' } },
       E: { kind: 'item', flag: 'elbert', ground: 's',
         lines: [
