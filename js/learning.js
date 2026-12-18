@@ -1,0 +1,206 @@
+// Adaptive practice model, saved progress and math question generators.
+// A question: {skill, subject, diff, prompt, passage?, choices[4], answer (index), explain}
+(() => {
+  // The save key never changes between game versions. migrate() adds any field a newer version needs and keeps
+  // everything already stored, so updating the game files does not lose progress or the answer log.
+  const KEY = 'studygame_save_v1';
+  const fresh = () => ({ v: 2, tick: 0, skills: {}, recent: [], levels: {}, journal: [], log: [], progress: {}, flagged: [], recentAreas: [], notes: [] });
+  const migrate = s => { const f = fresh(); for (const k in f) if (s[k] == null) s[k] = f[k]; s.v = 2; return s; };
+  const SESSION = Date.now();
+  let S;
+  try {
+    const raw = localStorage.getItem(KEY);
+    S = raw ? migrate(JSON.parse(raw)) : fresh();
+    if (raw) localStorage.setItem(KEY + '_backup', raw);   // the save as it stood before this session
+  } catch (e) { try { localStorage.setItem(KEY + '_unreadable', localStorage.getItem(KEY) || ''); } catch (e2) {} S = fresh(); }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+  const R = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = R(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  // Build a 4-choice numeric item from the correct value and candidate wrong values.
+  function num(skill, diff, prompt, correct, wrongs, explain) {
+    const set = [];
+    for (const w of wrongs) if (w !== correct && w >= 0 && !set.includes(w)) set.push(w);
+    let k = 1;
+    while (set.length < 3) { const w = correct + k; if (!set.includes(w)) set.push(w); k = k > 0 ? -k : -k + 1; if (correct + k < 0) k = -k + 1; }
+    const choices = shuffle([correct, ...set.slice(0, 3)]);
+    return { skill, subject: 'math', diff, prompt, choices: choices.map(String), answer: choices.indexOf(correct), explain };
+  }
+
+  // Skill names are plain words here; they are mapped to Georgia standard codes in the level data.
+  const GEN = {
+    multiplication_facts(d) {
+      const a = R(2, d === 1 ? 5 : d === 2 ? 9 : 12), b = R(2, d === 1 ? 5 : 9);
+      return num('multiplication_facts', d, `${a} × ${b} = ?`, a * b, [a * b + a, a * b - b, a + b, a * (b + 1)],
+        `${a} × ${b} means ${a} groups of ${b}. Skip-count by ${b}, ${a} times, to reach ${a * b}.`);
+    },
+    division_facts(d) {
+      const b = R(2, d === 1 ? 5 : 9), q = R(2, d === 3 ? 12 : 9);
+      return num('division_facts', d, `${b * q} ÷ ${b} = ?`, q, [q + 1, q - 1, b, q + 2],
+        `Ask: ${b} times what number makes ${b * q}? ${b} × ${q} = ${b * q}, so the answer is ${q}.`);
+    },
+    addition_within_1000(d) {
+      const hi = d === 1 ? 99 : d === 2 ? 499 : 899, a = R(d === 1 ? 11 : 101, hi), b = R(d === 1 ? 11 : 101, Math.min(hi, 999 - a));
+      return num('addition_within_1000', d, `${a} + ${b} = ?`, a + b, [a + b + 10, a + b - 10, a + b + 100, a + b - 1],
+        `Add the ones, then the tens, then the hundreds. Regroup when a column makes 10 or more. ${a} + ${b} = ${a + b}.`);
+    },
+    subtraction_within_1000(d) {
+      const hi = d === 1 ? 99 : d === 2 ? 500 : 999, a = R(d === 1 ? 30 : 200, hi), b = R(11, a - 5);
+      return num('subtraction_within_1000', d, `${a} − ${b} = ?`, a - b, [a - b + 10, a - b - 10, a - b + 2, a + b],
+        `Check by adding back: ${a - b} + ${b} = ${a}.`);
+    },
+    rounding(d) {
+      const to = d === 1 ? 10 : d === 2 ? 100 : (Math.random() < .5 ? 10 : 100), n = R(to === 10 ? 12 : 120, 989);
+      const ans = Math.round(n / to) * to;
+      return num('rounding', d, `Round ${n} to the nearest ${to}.`, ans, [ans + to, ans - to, Math.floor(n / to) * to, Math.ceil(n / to) * to],
+        `${n} is between ${Math.floor(n / to) * to} and ${Math.floor(n / to) * to + to}. It is closer to ${ans}.`);
+    },
+    area_rectangles(d) {
+      const a = R(2, d === 1 ? 5 : 9), b = R(2, d === 3 ? 12 : 9);
+      return num('area_rectangles', d, `A rectangle is ${a} units long and ${b} units wide. What is its area in square units?`, a * b, [a + b, 2 * (a + b), a * b + a, a * b - 1],
+        `Area is length × width: ${a} × ${b} = ${a * b} square units.`);
+    },
+  };
+
+  const st = skill => S.skills[skill] || (S.skills[skill] = { n: 0, c: 0, streak: 0, lvl: 1, box: 0, due: 0 });
+  const GAP = [1, 4, 8, 16, 32];
+
+  // Skill areas. A stage of the game works on one area and the report rates each area.
+  // match: strand of the Georgia standard code with the grade digit removed (3.NR.4.1 -> NR.4).
+  // ga: the Georgia domain the strand belongs to. star: the nearest Star Math / Star Reading domain
+  // (this pairing is the game author's reading of the domain descriptions in research/standards, not Renaissance's).
+  const AREAS = [
+    { id: 'place_value', subject: 'math', name: 'Place value and rounding', ga: 'Numerical Reasoning (3.NR.1)', star: 'Numbers and Operations', match: ['NR.1'], gen: ['rounding'] },
+    { id: 'add_subtract', subject: 'math', name: 'Addition and subtraction', ga: 'Patterning & Algebraic Reasoning (3.PAR.2)', star: 'Numbers and Operations', match: ['PAR.2'], gen: ['addition_within_1000', 'subtraction_within_1000'] },
+    { id: 'multiply_divide', subject: 'math', name: 'Multiplication and division', ga: 'Patterning & Algebraic Reasoning (3.PAR.3)', star: 'Numbers and Operations; Algebra', match: ['PAR.3'], gen: ['multiplication_facts', 'division_facts'] },
+    { id: 'fractions', subject: 'math', name: 'Fractions', ga: 'Numerical Reasoning (3.NR.4)', star: 'Numbers and Operations', match: ['NR.4', 'NR.5'] },
+    { id: 'measurement', subject: 'math', name: 'Measurement, time and data', ga: 'Measurement & Data Reasoning (3.MDR.5)', star: 'Geometry and Measurement; Data Analysis, Statistics, and Probability', match: ['MDR.5', 'MDR.6'] },
+    { id: 'geometry', subject: 'math', name: 'Shapes, area and perimeter', ga: 'Geometric & Spatial Reasoning (3.GSR.6, 7, 8)', star: 'Geometry and Measurement', match: ['GSR.6', 'GSR.7', 'GSR.8'], gen: ['area_rectangles'] },
+    { id: 'grade4_numbers', subject: 'math', name: 'Larger numbers (grade 4)', ga: 'Grade 4 Numerical Reasoning (4.NR.2)', star: 'Numbers and Operations', match: ['NR.2'], ext: true },
+    { id: 'reading', subject: 'ela', name: 'Reading: main idea, details and how ideas connect', ga: 'Texts: Techniques (3.T.T)', star: 'Comprehension Strategies and Constructing Meaning; Analyzing Literary Text', match: ['T.T'], legacy: ['main_idea', 'key_details'] },
+    { id: 'evidence', subject: 'ela', name: 'Reading: evidence, purpose and text structure', ga: 'Texts: Context, Structure & Style, Research & Analysis (3.T.C, 3.T.SS, 3.T.RA, 3.P)', star: "Understanding Author's Craft; Analyzing Argument and Evaluating Text", match: ['T.RA', 'T.C', 'T.SS', 'P.'] },
+    { id: 'vocabulary', subject: 'ela', name: 'Vocabulary', ga: 'Language: Vocabulary (3.L.V)', star: 'Word Knowledge and Skills', match: ['L.V'], legacy: ['vocabulary_in_context'] },
+    { id: 'grammar', subject: 'ela', name: 'Grammar and conventions', ga: 'Language: Grammar & Conventions (3.L.GC)', star: '', match: ['L.GC'], legacy: ['plural_nouns'] },
+  ];
+  const areaOf = skill => { const k = String(skill).replace(/^\d\./, ''); return AREAS.find(a => a.match.some(m => k.startsWith(m)) || (a.gen || []).includes(skill) || (a.legacy || []).includes(skill)) || null; };
+  const areaId = skill => (areaOf(skill) || {}).id;
+  const LABEL = ['Not rated yet', 'Needs work', 'Getting there', 'Strong'];
+  // Rating of an area from the answer log: the last 12 answers decide it, so it moves as he improves.
+  function areaStats(id, only) {
+    const rows = S.log.filter(e => areaId(e.skill) === id && (!only || only(e)));
+    const last = rows.slice(-12), c = rows.filter(e => e.ok).length, rc = last.filter(e => e.ok).length;
+    const pct = last.length ? rc / last.length : 0;
+    const rating = rows.length < 4 ? 0 : pct < .6 ? 1 : pct < .85 ? 2 : 3;
+    return { n: rows.length, c, recentN: last.length, recentC: rc, pct, rating, label: LABEL[rating] };
+  }
+  // The questions a stage may use.
+  function bankFor(spec) {
+    const { subject = 'mix', war, ids, passages, area, assess } = spec, allowed = spec.skills;
+    const hasIds = ids && ids.length, hasSk = !area && allowed && allowed.length;
+    let bank = window.QUESTIONS.filter(q => hasIds ? ids.includes(q.id) : (subject === 'mix' || q.subject === subject) && (assess ? q.war === 'assessment' : q.war !== 'assessment' && (!q.war || !war || q.war === war)));
+    if (passages && passages.length) {
+      const texts = new Set(window.QUESTIONS.filter(q => passages.includes(q.id) && q.passage).map(q => q.passage));
+      bank = bank.filter(q => q.passage ? texts.has(q.passage) : (!hasSk || allowed.includes(q.skill)));
+    } else if (hasSk) bank = bank.filter(q => allowed.includes(q.skill));
+    if (area) bank = bank.filter(q => areaId(q.skill) === area);
+    const gens = subject !== 'ela' && !hasIds && !assess ? Object.keys(GEN).filter(k => area ? areaId(k) === area : (!hasSk || allowed.includes(k))) : [];
+    return { bank, gens };
+  }
+
+  const Learn = {
+    AREAS, areaOf, areaStats,
+    // Choose the one skill area a stage will work on: the weakest area that this stage has enough questions for.
+    // Areas served in the last few stages are pushed back so that he is not given the same area every time.
+    pickArea(spec) {
+      const need = (spec.n || 3) + 1;
+      let c = AREAS.filter(a => spec.subject === 'mix' || !spec.subject || a.subject === spec.subject)
+        .map(a => { const b = bankFor({ ...spec, area: a.id }); return { a, size: b.gens.length ? 99 : b.bank.length }; }).filter(x => x.size >= need);
+      if (!c.length) return null;
+      const score = x => { const r = areaStats(x.a.id); return (r.rating === 0 ? .5 : 1 - r.pct) - .2 * S.recentAreas.slice(-3).filter(i => i === x.a.id).length - (x.a.ext ? .35 : 0) + Math.random() * .05; };
+      c = c.map(x => ({ id: x.a.id, s: score(x) })).sort((p, q) => q.s - p.s);
+      S.recentAreas.push(c[0].id); if (S.recentAreas.length > 12) S.recentAreas.shift(); save();
+      return c[0].id;
+    },
+    // Choose the next question for a stage. spec: {subject, area, war, skills, ids, passages, assess, askedIds}
+    // Within the stage's area: standards missed and due come first, then new ones, then the least mastered.
+    // assess: cover as many different standards as possible, once each, with no generated items.
+    next(spec) {
+      const { bank, gens } = bankFor(spec), asked = spec.askedIds || [];
+      const skills = [...new Set([...bank.map(q => q.skill), ...gens])];
+      if (!skills.length) return null;
+      if (spec.assess) {
+        const left = bank.filter(q => !asked.includes(q.id)); if (!left.length) return null;
+        const used = k => bank.filter(q => q.skill === k && asked.includes(q.id)).length;
+        const low = Math.min(...left.map(q => used(q.skill))), pool = left.filter(q => used(q.skill) === low);
+        const g = q => Math.abs((q.diff || 2) - 2), best = Math.min(...pool.map(g)), top = pool.filter(q => g(q) === best);
+        return top[R(0, top.length - 1)];
+      }
+      const rank = k => { const s = S.skills[k]; if (!s || !s.n) return 1; if (s.due <= S.tick && s.box < 2) return 0; if (s.due <= S.tick) return 2 + s.box; return 10 + s.box; };
+      const best = Math.min(...skills.map(rank));
+      const pool = skills.filter(k => rank(k) === best);
+      const skill = pool[R(0, pool.length - 1)];
+      const lvl = st(skill).lvl;
+      const mine = bank.filter(q => q.skill === skill);
+      if (!mine.length) return GEN[skill](lvl);
+      const unseen = mine.filter(q => !S.recent.includes(q.id) && !asked.includes(q.id));
+      if (!unseen.length && GEN[skill]) return GEN[skill](lvl);
+      const cand = unseen.length ? unseen : mine;
+      const gap = q => Math.abs((q.diff || 1) - lvl), low = Math.min(...cand.map(gap));
+      const top = cand.filter(q => gap(q) === low);
+      return top[R(0, top.length - 1)];
+    },
+    record(q, ok, chosen) {
+      const s = st(q.skill);
+      if (q.label) s.label = q.label;
+      S.log.push({ t: Date.now(), session: SESSION, id: q.id || null, war: q.war || null, skill: q.skill, label: q.label || null, level: s.lvl, prompt: q.prompt, choices: q.choices, chosen, answer: q.answer, ok });
+      if (S.log.length > 5000) S.log.shift();
+      S.tick++; s.n++;
+      if (ok) { s.c++; s.streak++; s.box = Math.min(4, s.box + 1); if (s.streak % 3 === 0) s.lvl = Math.min(3, s.lvl + 1); }
+      else { if (s.streak === 0) s.lvl = Math.max(1, s.lvl - 1); s.streak = 0; s.box = 0; }
+      s.due = S.tick + (ok ? GAP[s.box] : 0);
+      if (q.id) { S.recent.push(q.id); if (S.recent.length > 40) S.recent.shift(); }
+      save();
+    },
+    report() {
+      return Object.entries(S.skills).filter(([, s]) => s.n).map(([skill, s]) => ({ code: skill, skill: s.label ? `${s.label} (${skill})` : skill, attempts: s.n, correct: s.c, level: s.lvl, needsReview: s.box < 2 }))
+        .sort((a, b) => (a.correct / a.attempts) - (b.correct / b.attempts));
+    },
+    // One row per skill area, with the standards inside it. assessOnly: count only answers given in the assessment chapter.
+    areaReport(assessOnly) {
+      const only = assessOnly ? e => e.war === 'assessment' : null;
+      return AREAS.map(a => ({ ...a, ...areaStats(a.id, only), standards: Learn.report().filter(r => areaId(r.code) === a.id) }));
+    },
+    sessions() {
+      const by = {};
+      for (const e of S.log) { const x = by[e.session] || (by[e.session] = { start: e.session, end: e.t, n: 0, correct: 0 }); x.n++; x.end = e.t; if (e.ok) x.correct++; }
+      return Object.values(by).sort((a, b) => b.start - a.start).map(x => ({ date: new Date(x.start).toLocaleString(), minutes: Math.max(1, Math.round((x.end - x.start) / 60000)), n: x.n, correct: x.correct }));
+    },
+    misses(n) { return S.log.filter(e => !e.ok).slice(-n).reverse(); },
+    addFact(level, fact) { if (!S.journal.some(f => f.text === fact.text)) { S.journal.push({ level, text: fact.text, src: fact.src || '' }); save(); } },
+    journal() { return S.journal; },
+    // A question the player or a parent marked as wrong or confusing, for the next round of fixes.
+    flagQuestion(q) { S.flagged.push({ t: Date.now(), id: q.id || null, war: q.war || null, skill: q.skill, prompt: q.prompt, choices: q.choices, answer: q.answer }); save(); },
+    flagged() { return S.flagged; },
+    // Place in a level that is not finished yet: the missions done and the last safe spot.
+    saveProgress(id, flags, home) { S.progress[id] = { flags: { ...flags }, home: { ...home } }; save(); },
+    progress(id) { return S.progress[id] || null; },
+    // Writes the whole save (progress, ratings, answer log, journal, flagged questions) to a file in the download folder.
+    // The same file is the report for review outside the game and the backup that restore() reads.
+    download() {
+      const blob = new Blob([JSON.stringify({ exported: new Date().toISOString(), areas: Learn.areaReport().map(a => ({ id: a.id, name: a.name, ga: a.ga, star: a.star, answered: a.n, correct: a.c, recent: `${a.recentC}/${a.recentN}`, rating: a.label })), ...S }, null, 1)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `studygame_report_${new Date().toISOString().slice(0, 10)}.json`; a.click();
+    },
+    restore(text) {
+      let d; try { d = JSON.parse(text); } catch (e) { return false; }
+      if (!d || typeof d.skills !== 'object' || !Array.isArray(d.log)) return false;
+      delete d.exported; delete d.areas;
+      S = migrate(d); save(); return true;
+    },
+    levelDone(id) { return !!S.levels[id]; },
+    completeLevel(id) { S.levels[id] = true; delete S.progress[id]; save(); },
+    reset() { S = fresh(); save(); },
+    exportText() { return JSON.stringify(S, null, 1); },
+  };
+  window.Learn = Learn;
+})();

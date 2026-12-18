@@ -1,0 +1,3 @@
+three.min.js
+Three.js r147 (MIT license), global build, downloaded 2026-12-17 from https://unpkg.com/three@0.147.0/build/three.min.js
+r147 chosen because it still ships a non-module build that loads from a file:// page.

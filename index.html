@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Study Game</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: Verdana, Geneva, sans-serif; color: #fff; }
+  #stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #c { width: 100vw; height: 56.25vw; max-height: 100vh; max-width: 177.78vh; background: #123; }
+  .panel { position: absolute; display: none; box-sizing: border-box; background: rgba(16, 22, 38, .95); border: .4vh solid #e8d9a8; border-radius: 1.5vh; padding: 2.5vh 3vw; }
+  #dialog { left: 6vw; right: 6vw; bottom: 4vh; min-height: 22vh; font-size: 3.6vh; line-height: 1.4; }
+  #dialog .who { color: #ffd76a; font-weight: bold; font-size: 3vh; margin-bottom: 1vh; }
+  .hint { position: absolute; right: 2vw; bottom: 1.2vh; font-size: 2.2vh; color: #9fb4d8; }
+  #quiz { left: 4vw; right: 4vw; top: 4vh; bottom: 4vh; font-size: 3.4vh; line-height: 1.4; display: none; flex-direction: column; }
+  #quiz .top { color: #9fb4d8; font-size: 2.4vh; margin-bottom: 1.5vh; }
+  #quiz .passage { background: #f6efd9; color: #222; border-radius: 1vh; padding: 2vh 2vw; margin-bottom: 2vh; font-size: 3vh; overflow: auto; max-height: 34vh; }
+  #quiz .passage { white-space: pre-line; }
+  #quiz .figure { background: #fff; border-radius: 1vh; padding: 1vh; margin-bottom: 2vh; text-align: center; }
+  #quiz .figure svg { max-height: 30vh; max-width: 100%; }
+  #quiz { overflow-y: auto; }
+  #quiz .prompt { font-weight: bold; margin-bottom: 2vh; font-size: 3.8vh; }
+  .choice { border: .3vh solid #4a5a80; border-radius: 1vh; padding: 1.2vh 1.5vw; margin: .8vh 0; }
+  .choice.sel { border-color: #ffd76a; background: #2a3a66; }
+  .choice.right { border-color: #6fe08a; background: #1f5a34; }
+  .choice.wrong { border-color: #ff8a7a; background: #6a2620; }
+  #quiz .explain { margin-top: 1.5vh; color: #ffe9a8; font-size: 3vh; }
+  #menu { left: 18vw; right: 18vw; top: 8vh; bottom: 8vh; font-size: 3.4vh; overflow: auto; }
+  #menu h1 { margin: 0 0 1vh; font-size: 6vh; color: #ffd76a; }
+  #menu .sub { color: #9fb4d8; font-size: 2.4vh; margin-bottom: 2vh; }
+  #menu .item { padding: 1.2vh 1.5vw; border-radius: 1vh; border: .3vh solid transparent; }
+  #menu .item.sel { border-color: #ffd76a; background: #2a3a66; }
+  #menu .item.locked { color: #6c7892; }
+  #menu table { width: 100%; border-collapse: collapse; font-size: 2.6vh; }
+  #menu td, #menu th { text-align: left; padding: .6vh 1vw; border-bottom: 1px solid #34405f; }
+  #menu h2 { font-size: 3.4vh; color: #ffd76a; margin: 3vh 0 1vh; }
+  #menu .card { font-size: 2.6vh; padding: 1.2vh 1vw; border-bottom: 1px solid #34405f; }
+  #menu .src { color: #9fb4d8; font-size: 2vh; }
+  #hud { position: absolute; left: 2vw; top: 2vh; font-size: 2.8vh; text-shadow: 0 0 .6vh #000, 0 0 .6vh #000; display: none; }
+  #hud .obj { color: #ffe9a8; }
+  #prog { position: absolute; right: 2vw; top: 2vh; width: 26vw; font-size: 2.6vh; text-align: right; text-shadow: 0 0 .6vh #000, 0 0 .6vh #000; display: none; }
+  #bar { height: 2.2vh; margin-top: .8vh; background: rgba(16, 22, 38, .8); border: .3vh solid #e8d9a8; border-radius: 1.4vh; overflow: hidden; }
+  #barfill { height: 100%; width: 0; background: linear-gradient(#ffe08a, #e0a82a); transition: width .5s; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c"></canvas></div>
+<div id="hud"><div id="hearts"></div><div class="obj" id="obj"></div></div>
+<div id="prog"><div id="lvl"></div><div id="bar"><div id="barfill"></div></div><div id="mis"></div></div>
+<div id="dialog" class="panel"><div class="who" id="dwho"></div><div id="dtext"></div><div class="hint">✕ / Enter</div></div>
+<div id="quiz" class="panel"></div>
+<div id="menu" class="panel"></div>
+<script src="lib/three.min.js"></script>
+<script src="js/render3d.js"></script>
+<script src="js/learning.js"></script>
+<script>window.LEVELS = []; window.QUESTIONS = [];</script>
+<script src="data/level_00_training_camp.js"></script>
+<script src="data/level_00b_archive_trials.js"></script>
+<script src="data/assessment_math.js"></script>
+<script src="data/assessment_ela.js"></script>
+<script src="data/level_01_revolutionary_war.js"></script>
+<script src="data/level_02_civil_war.js"></script>
+<script src="data/level_03_world_war_2.js"></script>
+<script src="data/level_04_cold_war.js"></script>
+<script src="data/level_05_vietnam_war.js"></script>
+<script src="data/level_06_gulf_war_1991.js"></script>
+<script src="data/level_07_iraq_war_2003.js"></script>
+<script src="data/story.js"></script>
+<script src="js/engine.js"></script>
+</body>
+</html>

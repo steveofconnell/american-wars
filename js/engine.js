@@ -1,0 +1,302 @@
+// Adventure engine: input, tile world logic, characters, stylized action, dialogue, quiz, menus.
+// Drawing is in render3d.js.
+// Levels are data (see data/level_*.js). Text UI is HTML so it stays sharp on a TV.
+(() => {
+  const W = 480, H = 270, T = 16;
+  const $ = id => document.getElementById(id);
+
+  // ---------- input: PlayStation controller (standard mapping) and keyboard ----------
+  const keys = {}, pressed = {};
+  let pad = {}, padPrev = {};
+  const KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+    Enter: 'a', Space: 'a', KeyJ: 'x', KeyK: 'b', Escape: 'start', KeyP: 'start',
+    Digit1: 'n1', Digit2: 'n2', Digit3: 'n3', Digit4: 'n4', Numpad1: 'n1', Numpad2: 'n2', Numpad3: 'n3', Numpad4: 'n4' };
+  addEventListener('keydown', e => {
+    if (e.code === 'KeyF') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); return; }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;   // leave system shortcuts alone (macOS sends no keyup for keys released under Cmd)
+    const k = KEYMAP[e.code]; if (!k) return;
+    if (!e.repeat) pressed[k] = true; keys[k] = true; e.preventDefault();
+  });
+  addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) keys[k] = false; });
+  addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+  function pollPad() {
+    const p = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(p => p && p.connected);
+    const now = {};
+    if (p) {
+      const b = i => p.buttons[i] && p.buttons[i].pressed, ax = p.axes;
+      now.up = b(12) || ax[1] < -.5; now.down = b(13) || ax[1] > .5; now.left = b(14) || ax[0] < -.5; now.right = b(15) || ax[0] > .5;
+      now.a = b(0); now.b = b(1); now.x = b(2); now.start = b(9);   // Cross, Circle, Square, Options
+    }
+    for (const k in now) if (now[k] && !padPrev[k]) pressed[k] = true;
+    pad = padPrev = now;
+  }
+  const down = k => keys[k] || pad[k], hit = k => pressed[k];
+
+  const SOLID = new Set(['~', 'T', '#', 'F', 'A', 'H', 'R', 'C', 'S', 'J']);
+  let frame = 0;
+
+  // ---------- world ----------
+  let mode = 'menu', L = null, map = [], ents = [], shots = [], flags = {}, P = null, cam = { x: 0, y: 0 };
+  const live = e => !e.appears || flags[e.appears];   // an entity with `appears` stays out of the world until that flag is set
+  const tileAt = (tx, ty) => (map[ty] && map[ty][tx]) || '#';
+  function solidAt(px, py) {
+    const tx = Math.floor(px / T), ty = Math.floor(py / T);
+    if (SOLID.has(tileAt(tx, ty))) return true;
+    return ents.some(e => e.kind === 'barrier' && live(e) && !flags[e.requires] && e.tx === tx && e.ty === ty);
+  }
+  const blocked = (x, y) => solidAt(x - 4, y - 2) || solidAt(x + 4, y - 2) || solidAt(x - 4, y + 6) || solidAt(x + 4, y + 6);
+
+  function loadLevel(i) {
+    L = window.LEVELS[i]; L.index = i; flags = {}; ents = []; shots = [];
+    const width = Math.max(...L.map.map(r => r.length));
+    map = L.map.map((row, ty) => [...row.padEnd(width, 'T')].map((ch, tx) => {
+      if (ch === '@') { P = { x: tx * T + 8, y: ty * T + 8, dx: 0, dy: 1, hearts: 3, inv: 0, cool: 0, step: 0, home: null }; P.home = { x: P.x, y: P.y }; return '.'; }
+      const def = L.ents[ch];
+      if (!def) return ch;
+      ents.push({ ...def, id: ch, tx, ty, x: tx * T + 8, y: ty * T + 8, hx: tx * T + 8, hp: def.hp || 2, t: 0 });
+      return def.ground || '.';
+    }));
+    R3D.build(L, map, ents);
+    const sv = Learn.progress(L.id), resume = sv && Object.keys(sv.flags).length > 0;
+    if (resume) { flags = { ...sv.flags }; if (!blocked(sv.home.x, sv.home.y)) { P.x = sv.home.x; P.y = sv.home.y; P.home = { ...sv.home }; } }
+    $('hud').style.display = $('prog').style.display = 'block'; hud();
+    say(resume ? [{ who: 'Tock', text: 'Welcome back, Scout. I kept your place. ' + ((L.goals.find(gl => !flags[gl.flag]) || {}).text || '') }] : [...(story().before || []), ...L.intro], () => { mode = 'play'; });
+  }
+  // Story chapter for this level (data/story.js): before, beats (keyed by number of missions done), outroPre, after.
+  const story = () => (window.STORY && window.STORY.chapters[L.id]) || {};
+  const goalsDone = () => L.goals.filter(gl => flags[gl.flag]).length;
+  // Set a flag: the place becomes the checkpoint, progress is saved, and a story beat plays if this finished the right mission.
+  function setFlag(f) {
+    const before = goalsDone(); flags[f] = true; P.home = { x: P.x, y: P.y }; Learn.saveProgress(L.id, flags, P.home);
+    const after = goalsDone(); return after > before ? ((story().beats || {})[after] || []) : [];
+  }
+
+  // ---------- dialogue ----------
+  let dq = [], dDone = null;
+  function say(lines, done) {
+    dq = (lines || []).map(l => typeof l === 'string' ? { text: l } : l); dDone = done || null;
+    if (!dq.length) { if (dDone) dDone(); else mode = 'play'; return; }
+    mode = 'dialog'; showLine();
+  }
+  function showLine() { $('dialog').style.display = 'block'; $('dwho').textContent = dq[0].who || ''; $('dtext').textContent = dq[0].text; }
+  function stepDialog() {
+    if (!hit('a')) return;
+    dq.shift();
+    if (dq.length) return showLine();
+    $('dialog').style.display = 'none'; mode = 'play';
+    const d = dDone; dDone = null; if (d) d();
+  }
+
+  // ---------- quiz ----------
+  let Q = null;
+  const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+  const areaName = id => (Learn.AREAS.find(a => a.id === id) || {}).name || '';
+  // A stage works on one skill area. spec.area fixes it; otherwise the weakest area this stage can serve is chosen.
+  function startQuiz(spec, done) {
+    const sp = { ...spec, war: L.id }; sp.area = spec.area || Learn.pickArea(sp) || undefined;
+    Q = { spec: sp, need: spec.n || 3, got: 0, asked: 0, ids: [], sel: 0, q: null, shown: false, done }; mode = 'quiz'; nextQ();
+  }
+  function nextQ() {
+    Q.q = Learn.next({ ...Q.spec, askedIds: Q.ids });
+    if (!Q.q) { if (Q.asked) return showResult(); $('quiz').style.display = 'none'; mode = 'play'; const d = Q.done; Q = null; return d(); }
+    if (Q.q.id) Q.ids.push(Q.q.id); Q.sel = 0; Q.shown = false; Q.flagged = false; renderQuiz();
+  }
+  function showResult() { Q.result = true; renderQuiz(); }
+  function renderQuiz() {
+    const el = $('quiz'), q = Q.q; el.style.display = 'flex'; el.innerHTML = '';
+    const add = (cls, text) => { const d = document.createElement('div'); d.className = cls; d.textContent = text; el.appendChild(d); return d; };
+    const skill = Q.spec.area ? '   ·   Skill: ' + areaName(Q.spec.area) : '';
+    if (Q.result) {
+      const pct = Q.got / Q.asked, n = pct >= .85 ? 3 : pct >= .6 ? 2 : 1, r = Q.spec.area ? Learn.areaStats(Q.spec.area) : null;
+      add('top', Q.spec.title || 'Challenge');
+      if (Q.spec.area) add('prompt', 'Skill: ' + areaName(Q.spec.area));
+      add('prompt', `${Q.got} of ${Q.asked} correct   ${stars(n)}`);
+      if (r) add('explain', `Rating in this skill so far: ${r.label}${r.rating ? '  ' + stars(r.rating) : ''}  (${r.recentC} of the last ${r.recentN} correct)`);
+      add('hint', '✕ continue');
+      return;
+    }
+    add('top', `${Q.spec.title || 'Challenge'}${skill}   ·   ` + (Q.spec.assess ? `Question ${Q.asked + 1} of ${Q.need}` : `${Q.got} of ${Q.need} correct`));
+    if (q.passage) add('passage', q.passage);
+    if (q.figure) add('figure', '').innerHTML = q.figure;   // a picture for the question, written as inline SVG in the data file
+    add('prompt', q.prompt);
+    q.choices.forEach((c, i) => {
+      let cls = 'choice' + (i === Q.sel && !Q.shown ? ' sel' : '');
+      if (Q.shown) { if (i === q.answer) cls += ' right'; else if (i === Q.sel) cls += ' wrong'; }
+      add(cls, `${i + 1}.  ${c}`);
+    });
+    if (Q.shown) add('explain', (Q.ok ? 'Correct! ' : 'Not yet. ') + (q.explain || ''));
+    add('hint', (Q.shown ? '✕ continue' : '↑ ↓ choose   ✕ answer   (keyboard: 1-4)') + (Q.flagged ? '      Marked for a grown-up to check.' : '      ○ / K: something is wrong with this question'));
+  }
+  function stepQuiz() {
+    if (Q.result) { if (hit('a')) { $('quiz').style.display = 'none'; mode = 'play'; const d = Q.done; Q = null; d(); } return; }
+    const n = Q.q.choices.length;
+    if (hit('b') && !Q.flagged) { Learn.flagQuestion(Q.q); Q.flagged = true; renderQuiz(); }
+    if (!Q.shown) {
+      if (hit('up')) { Q.sel = (Q.sel + n - 1) % n; renderQuiz(); }
+      if (hit('down')) { Q.sel = (Q.sel + 1) % n; renderQuiz(); }
+      for (let i = 0; i < n; i++) if (hit('n' + (i + 1))) { Q.sel = i; pressed.a = true; }   // number keys answer directly
+      if (hit('a')) {
+        Q.ok = Q.sel === Q.q.answer; Learn.record(Q.q, Q.ok, Q.sel); Q.asked++; if (Q.ok) Q.got++;
+        if (Q.spec.assess) { if (Q.asked >= Q.need) showResult(); else nextQ(); }   // an assessment gives no hints or explanations
+        else { Q.shown = true; renderQuiz(); }
+      }
+    } else if (hit('a')) {
+      if (Q.got >= Q.need) showResult(); else nextQ();
+    }
+  }
+
+  // ---------- play ----------
+  function factLines(e) {
+    if (!e.fact) return [];
+    Learn.addFact(L.title, e.fact);
+    return [{ who: 'True fact · added to your field journal', text: e.fact.text }];
+  }
+  function interact(e) {
+    if (e.kind === 'barrier') return say(e.locked || ['The way is blocked.']);
+    if (e.requires && !flags[e.requires]) return say(e.locked || [{ who: e.name, text: 'Come back later.' }]);
+    if (e.flag && flags[e.flag]) return say(e.after || e.lines);
+    const finish = () => { const beat = e.flag ? setFlag(e.flag) : []; const lines = [...(e.reward || []), ...factLines(e), ...beat]; if (lines.length) say(lines); };
+    if (e.quiz && e.quiz.assess && !hasAssessment()) return say([{ who: e.name, text: 'My questions are still being written. Come back soon.' }]);
+    say(e.lines, () => e.quiz ? startQuiz(e.quiz, finish) : finish());
+  }
+  function hurt(fromX, fromY) {
+    if (P.inv > 0) return;
+    P.hearts--; P.inv = 90;
+    const a = Math.atan2(P.y - fromY, P.x - fromX);
+    for (let i = 0; i < 10; i++) { const nx = P.x + Math.cos(a) * 2, ny = P.y + Math.sin(a) * 2; if (!blocked(nx, ny)) { P.x = nx; P.y = ny; } }
+    if (P.hearts <= 0) { P.hearts = 3; P.x = P.home.x; P.y = P.home.y; say(['The Compass pulls you back to your last safe spot. Rest, then try again.']); }
+  }
+  function hud() {
+    const done = L.goals.filter(gl => flags[gl.flag]).length, total = L.goals.length, goal = L.goals.find(gl => !flags[gl.flag]);
+    $('hearts').textContent = '♥'.repeat(P.hearts) + '♡'.repeat(3 - P.hearts) + '   ' + L.title;
+    $('obj').textContent = goal ? goal.text : 'All done here. Find the way out.';
+    $('lvl').textContent = `Level ${L.index + 1} of ${window.LEVELS.length}`;
+    $('barfill').style.width = (100 * done / total) + '%';
+    $('mis').textContent = done < total ? `Mission ${done + 1} of ${total}` : 'Missions complete';
+  }
+  function stepPlay() {
+    if (hit('start')) return openMenu();
+    let mx = (down('right') ? 1 : 0) - (down('left') ? 1 : 0), my = (down('down') ? 1 : 0) - (down('up') ? 1 : 0);
+    if (mx || my) {
+      P.dx = mx; P.dy = my; const sp = mx && my ? 1.06 : 1.5;
+      if (!blocked(P.x + mx * sp, P.y)) P.x += mx * sp;
+      if (!blocked(P.x, P.y + my * sp)) P.y += my * sp;
+      P.step++;
+    }
+    if (P.inv > 0) P.inv--;
+    if (P.cool > 0) P.cool--;
+    if (hit('x') && P.cool === 0 && L.tool) { const m = Math.hypot(P.dx, P.dy) || 1; shots.push({ x: P.x, y: P.y - 4, vx: P.dx / m * 3.2, vy: P.dy / m * 3.2, life: 34 }); P.cool = 18; }
+
+    for (const s of shots) {
+      s.x += s.vx; s.y += s.vy; s.life--;
+      if (solidAt(s.x, s.y)) s.life = 0;
+      for (const e of ents) if (e.kind === 'enemy' && live(e) && e.state !== 'flee' && Math.hypot(e.x - s.x, e.y - s.y) < 9) { s.life = 0; e.hp--; e.stun = 14; if (e.hp <= 0) { e.state = 'flee'; e.t = 0; } }
+    }
+    shots = shots.filter(s => s.life > 0);
+
+    let near = null;
+    for (const e of ents) {
+      if (!live(e)) continue;
+      const d = Math.hypot(e.x - P.x, e.y - P.y);
+      if (e.kind === 'enemy') {
+        e.t++;
+        if (e.stun > 0) { e.stun--; continue; }
+        let vx = 0, vy = 0;
+        if (e.state === 'flee') { const a = Math.atan2(e.y - P.y, e.x - P.x); vx = Math.cos(a) * 1.6; vy = Math.sin(a) * 1.6; if (e.t > 110) e.gone = true; }
+        else if (d < 80) { const a = Math.atan2(P.y - e.y, P.x - e.x); vx = Math.cos(a) * .8; vy = Math.sin(a) * .8; if (d < 10) hurt(e.x, e.y); }
+        else { vx = Math.sin(e.t / 60) > 0 ? .5 : -.5; if (Math.abs(e.x + vx - e.hx) > 40) vx = 0; }
+        if (!blocked(e.x + vx, e.y)) e.x += vx;
+        if (!blocked(e.x, e.y + vy)) e.y += vy;
+      } else if (e.kind === 'item' && !flags[e.flag] && d < 10) { const beat = setFlag(e.flag); say([...(e.lines || []), ...factLines(e), ...beat]); }
+      else if (e.kind === 'exit' && d < 10) {
+        const left = L.goals.filter(gl => !flags[gl.flag]);
+        if (left.length) { P.y += 6; say(['Not yet. ' + left[0].text]); }
+        else { Learn.completeLevel(L.id); say([...(story().outroPre || []), ...L.outro, ...(story().after || [])], openMenu); }
+      } else if ((e.kind === 'npc' || e.kind === 'barrier') && d < 22 && !(e.kind === 'barrier' && flags[e.requires])) near = e;
+    }
+    ents = ents.filter(e => !e.gone);
+    if (near && hit('a') && mode === 'play') interact(near);
+    P.near = near;
+
+    hud();
+  }
+
+  function draw() { if (L) R3D.draw({ P, ents, shots, flags, frame, near: mode === 'play' ? P.near : null }); }
+
+  // ---------- menus ----------
+  let M = { sel: 0, view: 'main' };
+  function openMenu() { mode = 'menu'; M = { sel: 0, view: 'main' }; $('hud').style.display = $('prog').style.display = 'none'; renderMenu(); }
+  const hasAssessment = () => window.QUESTIONS.some(q => q.war === 'assessment');
+  // A level opens when the one before it is finished. The assessment chapter does not hold the others back until its questions exist.
+  const unlocked = i => i === 0 || Learn.levelDone(window.LEVELS[i - 1].id) || (window.LEVELS[i - 1].id === 'assessment' && !hasAssessment() && unlocked(i - 1));
+  const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  function renderMenu() {
+    const el = $('menu'); el.style.display = 'block'; el.scrollTop = 0;
+    if (M.view === 'report') {
+      const rows = Learn.report(), ses = Learn.sessions(), miss = Learn.misses(20), fl = Learn.flagged();
+      const areaRows = list => list.filter(a => a.n).map(a => `<tr><td>${esc(a.name)}</td><td>${esc(a.ga)}</td><td>${a.recentC} of last ${a.recentN}</td><td>${a.c} of ${a.n}</td><td>${a.rating ? stars(a.rating) + ' ' : ''}${a.label}</td></tr>`).join('');
+      const areaTable = list => ['math', 'ela'].map(sub => { const r = areaRows(list.filter(a => a.subject === sub)); return r ? `<h2>${sub === 'math' ? 'Math' : 'Reading and language'}</h2><table><tr><th>Skill area</th><th>Georgia domain</th><th>Recent</th><th>All</th><th>Rating</th></tr>${r}</table>` : ''; }).join('');
+      const assess = Learn.areaReport(true);
+      el.innerHTML = '<h1>Progress</h1><div class="sub">↑ ↓ scroll · ▢ save report file · ✕ back</div>' +
+        (rows.length ? (assess.some(a => a.n) ? '<h2>Assessment chapter only</h2>' + areaTable(assess) + '<h2>All play so far</h2>' : '') + areaTable(Learn.areaReport()) +
+          '<h2>By standard (weakest first)</h2><table><tr><th>Skill</th><th>Correct</th><th>Level</th><th></th></tr>' + rows.map(r =>
+          `<tr><td>${esc(r.skill.replace(/_/g, ' '))}</td><td>${r.correct} of ${r.attempts}</td><td>${r.level}</td><td>${r.needsReview ? 'practicing' : 'strong'}</td></tr>`).join('') + '</table>' +
+          '<h2>Sessions</h2><table>' + ses.map(x => `<tr><td>${esc(x.date)}</td><td>${x.minutes} min</td><td>${x.correct} of ${x.n} correct</td></tr>`).join('') + '</table>' +
+          '<h2>Recent misses</h2>' + (miss.map(m => `<div class="card"><b>${esc(m.prompt)}</b><br>Chose: ${esc(m.choices[m.chosen])} · Answer: ${esc(m.choices[m.answer])}</div>`).join('') || 'None.') +
+          (fl.length ? '<h2>Questions marked as having a problem</h2>' + fl.map(m => `<div class="card"><b>${esc(m.prompt)}</b><br>${esc(m.id || m.skill)}</div>`).join('') : '')
+          : 'No questions answered yet.');
+      return;
+    }
+    if (M.view === 'story') {
+      const ch = (window.STORY && window.STORY.chapters) || {};
+      el.innerHTML = '<h1>The story so far</h1><div class="sub">↑ ↓ scroll · ✕ back</div>' +
+        (window.LEVELS.filter(l => Learn.levelDone(l.id) && ch[l.id] && ch[l.id].recap).map(l => `<div class="card"><b>${esc(l.title)}</b><br>${esc(ch[l.id].recap)}</div>`).join('') || esc((window.STORY && window.STORY.opening) || 'The story begins when you finish the first chapter.'));
+      return;
+    }
+    if (M.view === 'journal') {
+      const j = Learn.journal();
+      el.innerHTML = '<h1>Field journal</h1><div class="sub">True facts collected on missions. ↑ ↓ scroll · ✕ back</div>' +
+        (j.map(f => `<div class="card"><b>${esc(f.level)}</b><br>${esc(f.text)}<br><span class="src">${esc(f.src)}</span></div>`).join('') || 'No facts collected yet.');
+      return;
+    }
+    const items = [...window.LEVELS.map((l, i) => ({ text: `${l.title}${l.year ? '  ·  ' + l.year : ''}${Learn.levelDone(l.id) ? '  ✓' : ''}`, locked: !unlocked(i) })), { text: 'Progress report' }, { text: 'Field journal' }, { text: 'The story so far' }, { text: 'Restore progress from a backup file' }];
+    M.n = items.length;
+    el.innerHTML = '<h1>Study Game</h1><div class="sub">↑ ↓ choose · ✕ select · ▢ action · OPTIONS menu · F fullscreen</div>' +
+      items.map((it, i) => `<div class="item${i === M.sel ? ' sel' : ''}${it.locked ? ' locked' : ''}">${it.locked ? '🔒 ' : ''}${esc(it.text)}</div>`).join('');
+    const cur = el.children && el.children[M.sel + 2]; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
+  }
+  function stepMenu() {
+    if (M.view !== 'main') {
+      const el = $('menu');
+      if (hit('up')) el.scrollTop -= 90; if (hit('down')) el.scrollTop += 90;
+      if (M.view === 'report' && hit('x')) Learn.download();
+      if (hit('a') || hit('b')) { M.view = 'main'; renderMenu(); }
+      return;
+    }
+    if (hit('up')) { M.sel = (M.sel + M.n - 1) % M.n; renderMenu(); }
+    if (hit('down')) { M.sel = (M.sel + 1) % M.n; renderMenu(); }
+    if (hit('a')) {
+      const n = window.LEVELS.length;
+      if (M.sel === n) { M.view = 'report'; renderMenu(); }
+      else if (M.sel === n + 1) { M.view = 'journal'; renderMenu(); }
+      else if (M.sel === n + 2) { M.view = 'story'; renderMenu(); }
+      else if (M.sel === n + 3) {   // pick a report file saved earlier; its contents replace the save in this browser
+        const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+        inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { if (Learn.restore(String(rd.result))) location.reload(); else alert('That file is not a Study Game report.'); }; rd.readAsText(f); };
+        inp.click();
+      }
+      else if (unlocked(M.sel)) { $('menu').style.display = 'none'; loadLevel(M.sel); }
+    }
+  }
+
+  function loop() {
+    frame++; pollPad();
+    if (mode === 'play') stepPlay(); else if (mode === 'dialog') stepDialog(); else if (mode === 'quiz') stepQuiz(); else stepMenu();
+    draw();
+    for (const k in pressed) delete pressed[k];
+    requestAnimationFrame(loop);
+  }
+  const jump = new URLSearchParams(location.search).get('level');
+  if (jump !== null && window.LEVELS[+jump]) loadLevel(+jump); else openMenu();
+  loop();
+})();
