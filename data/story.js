@@ -13,9 +13,78 @@
   const B = t => ({ who: 'The Blank', text: t });
   const A = t => ({ who: 'Ash', text: t });
   const N = t => ({ who: '', text: t });
+  // A line marked named is skipped until the player has a codename. {name} in any line becomes the short codename
+  // (adjective and animal), {fullname} the whole codename; both read "Scout" when none is chosen yet.
+  const named = l => ({ ...l, named: true });
 
   window.STORY = {
     opening: 'You are the newest recruit of the Archive, the hidden library that keeps the true record of history. Finish Training Camp and the Archive Trials to earn your Chrono Compass.',
+
+    // Codename ceremony at the end of Training Camp: one word from each list. The chosen codename is kept only in the
+    // save in the browser, never in these files. Every pair on the first list of candidates can be made here:
+    // Running Bear, Dark Horse, Lone Badger, Stalking Badger, Laughing Badger.
+    codenames: {
+      adjectives: ['Laughing', 'Running', 'Dark', 'Lone', 'Stalking', 'Brave', 'Quiet', 'Swift', 'Clever', 'Bold',
+        'Lucky', 'Steady', 'Silent', 'Mighty', 'Gentle', 'Curious', 'Sneaky', 'Jolly', 'Wild', 'Proud',
+        'Patient', 'Hidden', 'Bright', 'Golden', 'Silver', 'Midnight', 'Dusty', 'Fearless', 'Friendly', 'Speedy',
+        'Sleepy', 'Hungry', 'Tiny', 'Giant', 'Wise', 'Rusty', 'Spotted', 'Striped', 'Dancing', 'Howling'],
+      animals: ['Badger', 'Bear', 'Horse', 'Fox', 'Wolf', 'Owl', 'Hawk', 'Eagle', 'Falcon', 'Otter',
+        'Beaver', 'Raccoon', 'Moose', 'Bison', 'Coyote', 'Lynx', 'Panther', 'Tiger', 'Lion', 'Cheetah',
+        'Rhino', 'Gorilla', 'Elephant', 'Dolphin', 'Shark', 'Turtle', 'Frog', 'Gecko', 'Rabbit', 'Squirrel',
+        'Raven', 'Heron', 'Penguin', 'Walrus', 'Goat', 'Ram', 'Mustang', 'Armadillo', 'Jaguar', 'Hedgehog'],
+      actions: ['running for the woods', 'heading for the hills', 'crossing the river', 'climbing the tall pine',
+        'racing the wind', 'watching from the ridge', 'dashing through the snow', 'hiding in the tall grass',
+        'following the North Star', 'guarding the bridge', 'jumping over the fence', 'rolling down the hill',
+        'listening at the door', 'reading the old map', 'marching at sunrise', 'riding the night train',
+        'sailing past the lighthouse', 'walking the long road', 'digging for treasure', 'chasing the thunder',
+        'flying over the valley', 'keeping the campfire bright', 'reading by lantern light', 'counting the stars',
+        'sneaking past the guard', 'racing home for supper', 'dancing in the rain', 'laughing at the storm',
+        'carrying the secret map', 'crossing the desert', 'paddling down the creek', 'following muddy footprints',
+        'climbing out of the canyon', 'riding the big wave', 'singing in the canoe', 'napping in the sun',
+        'howling at the moon', 'waiting by the gate', 'swimming across the lake', 'coming home at dawn'],
+    },
+    codenameIntro: [
+      { who: 'Captain Reed', text: 'One more thing, recruit. Every scout of the Archive has a secret codename. On a mission, nobody uses a real name.' },
+      { who: 'Captain Reed', text: 'Pick three parts: a word that describes you, an animal, and something you are doing. Your codename goes on the Roll of Scouts.' },
+    ],
+    codenameDone: [
+      { who: 'Captain Reed', text: 'Welcome to the scouts, {name}.' },
+      N('Captain Reed writes a new line on the Roll of Scouts: {fullname}.'),
+    ],
+    // Names shown on the Roll of Scouts screen, with the level that must be finished before each one appears.
+    roll: [{ name: 'Captain Reed' }, { name: 'Keeper Vale' }, { name: 'Ash', after: 'world_war_2' }],
+
+    // Letters from Dad. Shown at the start of a chapter, on coming back to the game, after a hard stage and when a
+    // level is finished. Letters a parent types on the parent screen are used first; these are used when there are none.
+    letters: {
+      start: [
+        'Dear {name}, a new page, a new adventure. Take your time and do your best. I am right here with you. Love, Dad',
+        'Dear {name}, whatever happens on this page, I am on your side. Always. Love, Dad',
+        'Dear {name}, you can do hard things. I have seen you do them. Love, Dad',
+        'Dear {name}, I love going on these adventures with you. Off you go! Love, Dad',
+        'Dear {name}, be brave, be kind, and have fun out there. I love you. Love, Dad',
+      ],
+      return: [
+        'Dear {name}, welcome back! I missed you. Let\'s keep going together. Love, Dad',
+        'Dear {name}, good to see you again. I love you no matter what. Love, Dad',
+        'Dear {name}, back for more? That makes me happy. I am proud of you. Love, Dad',
+        'Dear {name}, every time you come back, you get a little stronger. I love you. Love, Dad',
+      ],
+      hard: [
+        'Dear {name}, that one was tough. Tough ones are how we get stronger. I love you just the same. Love, Dad',
+        'Dear {name}, mistakes are how we learn. Take a deep breath and keep going. I am proud of you for trying. Love, Dad',
+        'Dear {name}, working hard counts more than getting it right the first time. I am cheering for you. Love, Dad',
+        'Dear {name}, even the best scouts miss sometimes. I love you and I believe in you. Love, Dad',
+        'Dear {name}, it is fine to slow down. Read it one more time, and do your best. I am with you. Love, Dad',
+      ],
+      done: [
+        'Dear {name}, you finished it! I am so proud of how hard you worked. Love, Dad',
+        'Dear {name}, another page made bright. I love seeing you keep going. Love, Dad',
+        'Dear {name}, you stuck with it all the way to the end. That is what scouts do. I love you. Love, Dad',
+        'Dear {name}, I am proud of you today, and every day. Love, Dad',
+      ],
+    },
+
     chapters: {
       training_camp: {
         before: [
@@ -40,6 +109,7 @@
         after: [
           V('The Trials are finished. The Compass has read your answers. In every era it will hand you the work you most need, and your ratings will rise as you improve.'),
           T('Hello again! I am Tock, your Compass. I tick, I talk, and I count things. So far I count one scout. That is you.'),
+          named(T('Captain Reed told me your codename. {name}. I like it. I will say it very quietly.')),
           V('I wish I could give you time to rest. I cannot. Last night three pages of the Book went grey at once. Pages do not fade that fast by themselves.'),
           V('And I found this in the Book. A page with its corner torn away. Somebody has been inside the Archive. Go to the first grey page, scout. Find out who.'),
         ],
@@ -241,6 +311,7 @@
         ],
         after: [
           V('There is a new line at the bottom of the Roll of Scouts, and the ink is still wet. Reed. Vale. Ash. And one more name. Yours.'),
+          named(N('The line reads: {fullname}. Keeper of the Archive.')),
           A('I am going to start again as a scout. From the beginning. Somebody showed me how to keep going. One job at a time.'),
           T('Final count. Eight pages. Eight corners. Three friends. One talking Compass. And one Keeper. That last one is you.'),
         ],

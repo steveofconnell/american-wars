@@ -52,9 +52,9 @@
       'T..........~~....................TTwwwwTwwwwTwwwww==wwwww~~....TTTTT',
       'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTGGTTTTTTTTTTTTTTTT',
       'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT==TTTTTTTTTTTTTTTT',
-      'TsssssssssssSssssS,,,,S,,ssssssssTT...............==JJJJJJJJJJJJJJJT',
+      'TsssssssEsssSssssS,,,,S,,ssssssssTT...............==JJJJJJJJJJJJJJJT',
       'Tssssssssss###sssS,,,,S,,ssHHHsssTT.T..HHH...T.V..==YMJMMMMMJMMMMJMT',
-      'Tssssssssss###sssS,,z,S,,ssHHHsssTT....HHH........==YMMMMJMMMMMJMMMT',
+      'Tssssssssss###sssS,,z,S,,ssHHHsssTT.K..HHH........==YMMMMJMMMMMJMMMT',
       'TsssssssssssSssssS,,,,t,,sWssssxsTT.............====YJMMMMMMMMMMMMJT',
       'TsssssssssssSssDsS,,,,t,,ssssssssTT..T....n.....==...~~MJMMJMMMM~~MT',
       'TsssssssssssSssssS,,,,S,,sAssAsssTT...........T.==MMM~~MMMMMMMJM~~MT',
@@ -62,9 +62,9 @@
       'TssHHHsssss###ssssSSSSSssssssssssTT.............==MJM~~.l....l..~~JT',
       'TsssssssssssS,,,,,,,,,============N===============MMM~~...R.....~~MT',
       'TsssssssssssS,,u,,,,,,============N===============MMM~~..R..R.A.~~MT',
-      'TsHHHssHHHssS,,,,,,,,,sssssssssssTT...............MMM~~.A.......~~MT',
+      'TsHHHssHHHssS,,,,,,,,,sssZsssssssTT...............MMM~~.A.......~~MT',
       'TsHHHssHHHsss,,,,,u,,,sssAssAssssTT.....k.........JMM~~....i.R..~~MT',
-      'Tsssssssssyss,u,,,,,,,sssssssssCsTT.T.......T.....MMM~~..R......~~JT',
+      'Tsssssssssyss,u,,,,,,,sssssssssCsTT.T....U..T.....MMM~~..R......~~JT',
       'TsssssCsssCsS,,,,,,,,,ssQssssssssTT...............MMJ~~...l.A.l.~~MT',
       'T~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TT..j.........T..MMM~~.FFFF....~~MT',
       'T~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TT.......T.......MJM~~.F..F....~~MT',
@@ -94,6 +94,7 @@
     outro: [
       { who: 'Keeper Vale', text: 'Well done. The page for the American Revolution is bright again.' },
       { who: 'Keeper Vale', text: 'The British army at Yorktown laid down its weapons on October 19, 1781. The British left Savannah, Georgia, on July 11, 1782.' },
+      { who: 'Keeper Vale', text: 'That day James Jackson led the American troops into Savannah. He was born in England and came to Savannah in 1772. Jackson County, Georgia, is named for him.' },
       { who: 'Keeper Vale', text: 'The Treaty of Paris was signed on September 3, 1783. In it, Great Britain recognized that the United States was independent.' },
       { who: 'Keeper Vale', text: 'People on both sides lost their lives in this war. We honor them by telling what happened truly.' },
       { who: 'Keeper Vale', text: 'You helped and you changed nothing. That is the work of the Archive. From today your rank is Scout.' },
@@ -127,7 +128,7 @@
         quiz: { subject: 'math', n: 2, title: 'Times and numbers', skills: ['3.MDR.5.3', '3.PAR.2.1'] }, flag: 'warning',
         reward: [
           { who: 'Militia Captain', text: 'Good. Now we know how long we have. Thank you, scout.' },
-          'Your Chrono Compass hums. The road east of the tavern is open now. It leads to Valley Forge in the winter of 1777.'],
+          'Your Chrono Compass hums. The road east of the tavern now leads from April 1775 to Valley Forge in December 1777. In those years Congress approved the Declaration of Independence on July 4, 1776, and on October 17, 1777, a British army surrendered to the Americans at Saratoga.'],
         after: [{ who: 'Militia Captain', text: 'We will be ready. Go back east along the road, past the tavern.' }],
         fact: { id: 'rw15', src: 'https://www.nps.gov/mima/learn/historyculture/april-19-1775.htm', text: 'At Concord\'s North Bridge, about 400 militia faced about 96 British soldiers at 9:30 in the morning.' } },
       p: { kind: 'item', flag: 'page_minute',
@@ -145,7 +146,7 @@
         quiz: { subject: 'math', n: 3, title: 'Hut plans', skills: ['3.GSR.7.3', '3.GSR.7.2', '3.GSR.8.1', '3.GSR.6.2', '3.GSR.6.1'] }, flag: 'huts',
         reward: [
           { who: 'Hut Sergeant', text: 'Every corner is square and every wall is the right length. Thank you.' },
-          'The Compass needle spins. Months go by in a blink. It is May 1778, and visitors have come to the camp.',
+          'The Compass needle spins from December 1777 to May 1778. Food ran short that winter, and in February the soldiers sometimes went several days with no meat. That same month, on February 6, France signed a treaty to join the American side.',
           { who: 'Hut Sergeant', text: 'The camp kitchen is short of food. An Oneida group has arrived with corn. Cross the bridge over Valley Creek and look for Polly Cooper.' }],
         after: [{ who: 'Hut Sergeant', text: 'The bridge over Valley Creek is east of here. The camp kitchen is south of the road.' }],
         fact: { id: 'rw45', src: 'https://www.nps.gov/vafo/learn/historyculture/valley-forge-history-and-significance.htm', text: 'Soldiers at Valley Forge built more than 1,500 log huts. Each hut followed a plan of 14 feet by 16 feet.' } },
@@ -185,7 +186,7 @@
         quiz: { subject: 'ela', n: 3, title: 'Handbook pages', skills: ['3.L.GC.2.c', '3.L.GC.2.a', '3.L.GC.1.20', '3.L.GC.1.19', '3.L.GC.1.34', '3.L.GC.1.18', '3.L.GC.1.25'], passages: ['rw_e08', 'rw_e11', 'rw_e14'] }, flag: 'drill',
         reward: [
           { who: 'Baron von Steuben', text: 'Very good. Clear words make a clear drill.' },
-          'Your Chrono Compass hums again. The south road is open. It leads to Georgia in February 1779.'],
+          'Your Chrono Compass hums again. The south road leads from May 1778 to Georgia in February 1779. In June 1778 the army marched out of Valley Forge, and in December about 3,000 British troops landed near Savannah and captured it.'],
         after: [{ who: 'Baron von Steuben', text: 'The pages are in order. The south road is open to you.' }],
         fact: { id: 'rw48', src: 'https://www.nps.gov/vafo/learn/historyculture/valley-forge-history-and-significance.htm', text: 'Baron von Steuben, a former Prussian officer, trained the soldiers at Valley Forge and wrote a handbook for the army.' } },
       G: { kind: 'barrier', requires: 'drill', ground: '=',
@@ -198,6 +199,7 @@
       n: { kind: 'npc', name: 'Nancy Hart', look: { coat: '#6a4a6a', trim: '#e8d9a8', hat: '#e8e2d0', pants: '#4a3b2c', skin: '#e0b48c' },
         lines: [
           { who: 'Nancy Hart', text: 'Stop there. The swamp will swallow your boots if you take the wrong way.' },
+          { who: 'Nancy Hart', text: 'I am Nancy Hart. My family came here from North Carolina. Our cabin is near the Broad River.' },
           { who: 'Nancy Hart', text: 'I can show you the dry path. First show me you know your words. A scout who mixes up words mixes up messages.' }],
         quiz: { subject: 'ela', n: 2, title: 'Trail words', skills: ['3.L.V.2.a', '3.L.V.3.b', '3.L.V.3.c'], passages: ['rw_e17', 'rw_e20'] }, flag: 'path',
         reward: [
@@ -220,19 +222,39 @@
           { who: 'Elijah Clarke', text: 'Can you get close and bring me a sketch? Ask at the cabin up the road about a way through the swamp.' }],
         lines: [
           { who: 'Elijah Clarke', text: 'A sketch of the camp. Good work.' },
+          { who: 'Elijah Clarke', text: 'My father was of Anson County, North Carolina. I came to this Georgia frontier in 1773.' },
           { who: 'Elijah Clarke', text: 'Now help me with the counts, so the report is right.' }],
         quiz: { subject: 'math', n: 3, title: 'Scout report', skills: ['3.PAR.3.6', '3.PAR.3.5', '3.PAR.3.7', '3.NR.1.3'] }, flag: 'report',
         reward: [
           { who: 'Elijah Clarke', text: 'This is what we needed. Your part is done, scout. The rest is ours to do.' },
-          'Your Chrono Compass hums. The west road is open. It leads to Yorktown, Virginia, in the fall of 1781.'],
-        after: [{ who: 'Elijah Clarke', text: 'Your part is done here. The west road is open to you.' }],
+          'Your Chrono Compass hums. The west road leads from February 1779 to Yorktown, Virginia, in the fall of 1781. In October 1779 a French and American attack to take Savannah back failed, and in June 1781 the Americans won back Augusta.'],
+        after: [
+          { who: 'Elijah Clarke', text: 'Your part is done here. The west road is open to you.' },
+          'A note from the Book of Record: Kettle Creek flows into the Little River near the Tyrone community in Wilkes County. Today a county park keeps the battlefield, and monuments stand on the hill.'],
         fact: { id: 'rw78', src: 'https://www.georgiaencyclopedia.org/articles/history-archaeology/battle-of-kettle-creek/', text: 'At the Battle of Kettle Creek in Wilkes County, Georgia, on February 14, 1779, 340 Patriot militia men defeated about 600 Loyalists.' } },
       j: { kind: 'item', flag: 'page_dabney',
-        lines: ['A loose page from the Book of Record. It tells about a Georgia soldier.'],
+        lines: [
+          'A loose page from the Book of Record. It tells about a Georgia soldier.',
+          'Austin Dabney was born in Wake County, North Carolina. He was brought to Wilkes County, Georgia, in the late 1770s.',
+          'Later he lived in Walton County and Pike County. His name is on a historical marker in Griffin, Georgia.'],
         fact: { id: 'rw80', src: 'https://www.georgiaencyclopedia.org/articles/history-archaeology/austin-dabney-ca-1765-1830/', text: 'Austin Dabney was an enslaved man sent to serve in the Georgia militia in place of the man who enslaved him. He served as an artilleryman under Elijah Clarke and was badly wounded in battle.' } },
       m: { kind: 'item', flag: 'page_signers',
-        lines: ['A loose page from the Book of Record. It lists three names from Georgia.'],
+        lines: [
+          'A loose page from the Book of Record. It lists three names from Georgia.',
+          'Button Gwinnett was born in England and came to Savannah in 1765. Lyman Hall was born in Wallingford, Connecticut, and lived near the Midway Meeting House. George Walton is believed to have been born in Virginia, and he moved to Savannah in 1769.',
+          'Gwinnett County, in the Atlanta area, is named for Button Gwinnett.'],
         fact: { id: 'rw72', src: 'https://www.georgiaencyclopedia.org/articles/history-archaeology/revolutionary-war-in-georgia/', text: 'Georgia had three signers of the Declaration of Independence: Lyman Hall, George Walton, and Button Gwinnett.' } },
+      K: { kind: 'item', flag: 'page_dekalb',
+        lines: [
+          'A loose page from the Book of Record. This one is about the land near Atlanta.',
+          'DeKalb County, where the city of Decatur is, is named for Baron Johann DeKalb, a hero of this war. It was made in 1822 from parts of Henry, Gwinnett and Fayette counties.',
+          'Henry County is named for Patrick Henry, a patriot of this war.'],
+        fact: { id: 'rw106', src: 'https://www.georgiaencyclopedia.org/articles/counties-cities-neighborhoods/dekalb-county/', text: 'DeKalb County, home of the city of Decatur, is named for Baron Johann DeKalb, a hero of the Revolutionary War. It was made in 1822 from parts of Henry, Gwinnett and Fayette counties.' } },
+      U: { kind: 'item', flag: 'page_biffle',
+        lines: [
+          'A loose page from the Book of Record. It tells about a soldier of this war who later lived in DeKalb County, near Decatur.',
+          'John Biffle was born in Germany and lived in North Carolina. In 1822 he moved to DeKalb County, Georgia, and built a log cabin.'],
+        fact: { id: 'rw107', src: 'https://dekalbhistory.org/?p=2411', text: 'John Biffle, a Revolutionary War veteran, was born in Germany in 1744 and lived in North Carolina. In 1822 he came to DeKalb County, Georgia. His log cabin was found in Stone Mountain in the 1970s and now stands in Adair Park in Decatur.' } },
       N: { kind: 'barrier', requires: 'report', ground: '=',
         locked: ['The west road fades into mist. The Chrono Compass will open it when your report has reached Elijah Clarke.'] },
 
@@ -269,7 +291,7 @@
         quiz: { subject: 'math', n: 3, title: 'Trench lines', skills: ['3.PAR.2.1', '3.NR.1.1', '3.NR.1.2', '3.MDR.5.5', '3.MDR.5.1'] }, flag: 'trench',
         reward: [
           { who: 'Trench Engineer', text: 'The line is marked. Now we wait.' },
-          'The Compass needle spins. Days go by in a blink. It is October 17, 1781. A drum is beating between the lines, west of the second trench.'],
+          'The Compass needle spins from the night of October 11 to October 17, 1781. On the night of October 14, French and American soldiers captured two British redoubts in less than 30 minutes. Now a drum is beating between the lines, west of the second trench.'],
         after: [{ who: 'Trench Engineer', text: 'Listen. A drum, west of the second trench. Go around by the road and see.' }],
         fact: { id: 'rw65', src: 'https://www.nps.gov/york/learn/historyculture/history-of-the-siege.htm', text: 'At Yorktown the Americans and French dug a trench 800 yards from the British line, then a second trench only 400 yards away.' } },
       Q: { kind: 'item', flag: 'page_redoubt', ground: 's',
@@ -288,8 +310,22 @@
           { who: 'George Washington', text: 'You carried messages and measured lines, and you did it well. Thank you, scout.' },
           { who: 'George Washington', text: 'Your way home is just east of this house.' }],
         flag: 'thanks',
-        after: [{ who: 'George Washington', text: 'Your way home is just east of this house.' }],
+        after: [
+          { who: 'George Washington', text: 'Your way home is just east of this house.' },
+          'A note from the Book of Record: the town of Washington, in Wilkes County, Georgia, began as Heard\'s Fort. It is said to be the first town in the United States named for George Washington.'],
         fact: { id: 'rw69', src: 'https://www.nps.gov/york/learn/historyculture/history-of-the-siege.htm', text: 'The two sides worked out the surrender at Yorktown in the Moore House, one mile outside the town.' } },
+      E: { kind: 'npc', name: 'Samuel Elbert', ground: 's', look: { coat: '#1f3566', trim: '#e8d9a8', hat: '#1c1c1c', pants: '#e8d9a8', skin: '#e6bf9c' },
+        lines: [
+          { who: 'Samuel Elbert', text: 'Hello, scout. I am Samuel Elbert. I was born in Savannah, Georgia.' },
+          { who: 'Samuel Elbert', text: 'At home I led Georgia\'s militia and Georgia\'s Continental soldiers. Here at Yorktown I lead a brigade under General Washington.' }],
+        flag: 'elbert',
+        after: [
+          { who: 'Samuel Elbert', text: 'Savannah is a long way from here. Go well, scout.' },
+          'A note from the Book of Record: Elbert County and the town of Elberton, Georgia, are named for Samuel Elbert.'],
+        fact: { id: 'rw113', src: 'https://www.georgiaencyclopedia.org/articles/history-archaeology/samuel-elbert-1740-1788/', text: 'Samuel Elbert was born in Savannah, Georgia, in 1740. In the Revolutionary War he commanded Georgia\'s militia and its Continental soldiers, and he later commanded a brigade under George Washington at Yorktown. Elbert County and the town of Elberton are named for him.' } },
+      Z: { kind: 'item', flag: 'page_fayette', ground: 's',
+        lines: ['A loose page from the Book of Record. It tells about a place in Georgia named for the general here.'],
+        fact: { id: 'rw110', src: 'https://www.georgiaencyclopedia.org/articles/counties-cities-neighborhoods/fayette-county/', text: 'Fayette County, Georgia, and its county seat, Fayetteville, are named for the Marquis de Lafayette. Many of the county\'s first settlers were Revolutionary War veterans.' } },
       x: { kind: 'exit', ground: 's', appears: 'surrender' },
     },
   });

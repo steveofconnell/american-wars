@@ -5,10 +5,15 @@
   // everything already stored, so updating the game files does not lose progress or the answer log.
   const KEY = 'studygame_save_v1';
   const fresh = () => ({ v: 2, tick: 0, skills: {}, recent: [], levels: {}, journal: [], log: [], progress: {}, flagged: [], recentAreas: [], notes: [], settings: {},
-    stars: { earned: 0, spent: 0 }, upgrades: {}, badges: {} });
+    stars: { earned: 0, spent: 0 }, upgrades: {}, badges: {}, codename: null, parentNotes: [], letterCount: {}, grade4: null });
   const migrate = s => {
     const f = fresh(); for (const k in f) if (s[k] == null) s[k] = f[k];
-    for (const k of ['stars', 'upgrades', 'badges']) if (typeof s[k] !== 'object' || Array.isArray(s[k])) s[k] = f[k];   // older saves start with no stars
+    for (const k of ['stars', 'upgrades', 'badges', 'letterCount']) if (typeof s[k] !== 'object' || Array.isArray(s[k])) s[k] = f[k];   // older saves start with no stars
+    // Codename and parent letters (added later): older saves have none, and anything malformed is dropped.
+    if (!Array.isArray(s.parentNotes)) s.parentNotes = [];
+    s.parentNotes = s.parentNotes.filter(n => n && typeof n.text === 'string');
+    const c = s.codename; if (!c || typeof c !== 'object' || ![c.adj, c.animal, c.action].every(x => typeof x === 'string' && x)) s.codename = null;
+    if (typeof s.grade4 !== 'number') s.grade4 = null;   // time Grade 4 was reached; older saves have none and are judged from their ratings
     s.v = 2; return s;
   };
   const SESSION = Date.now();
@@ -76,17 +81,17 @@
   // ga: the Georgia domain the strand belongs to. star: the nearest Star Math / Star Reading domain
   // (this pairing is the game author's reading of the domain descriptions in research/standards, not Renaissance's).
   const AREAS = [
-    { id: 'place_value', subject: 'math', name: 'Place value and rounding', ga: 'Numerical Reasoning (3.NR.1)', star: 'Numbers and Operations', match: ['NR.1'], gen: ['rounding'] },
-    { id: 'add_subtract', subject: 'math', name: 'Addition and subtraction', ga: 'Patterning & Algebraic Reasoning (3.PAR.2)', star: 'Numbers and Operations', match: ['PAR.2'], gen: ['addition_within_1000', 'subtraction_within_1000'] },
-    { id: 'multiply_divide', subject: 'math', name: 'Multiplication and division', ga: 'Patterning & Algebraic Reasoning (3.PAR.3)', star: 'Numbers and Operations; Algebra', match: ['PAR.3'], gen: ['multiplication_facts', 'division_facts'] },
-    { id: 'fractions', subject: 'math', name: 'Fractions', ga: 'Numerical Reasoning (3.NR.4)', star: 'Numbers and Operations', match: ['NR.4', 'NR.5'] },
-    { id: 'measurement', subject: 'math', name: 'Measurement, time and data', ga: 'Measurement & Data Reasoning (3.MDR.5)', star: 'Geometry and Measurement; Data Analysis, Statistics, and Probability', match: ['MDR.5', 'MDR.6'] },
-    { id: 'geometry', subject: 'math', name: 'Shapes, area and perimeter', ga: 'Geometric & Spatial Reasoning (3.GSR.6, 7, 8)', star: 'Geometry and Measurement', match: ['GSR.6', 'GSR.7', 'GSR.8'], gen: ['area_rectangles'] },
-    { id: 'grade4_numbers', subject: 'math', name: 'Larger numbers (grade 4)', ga: 'Grade 4 Numerical Reasoning (4.NR.2)', star: 'Numbers and Operations', match: ['NR.2'], ext: true },
-    { id: 'reading', subject: 'ela', name: 'Reading: main idea, details and how ideas connect', ga: 'Texts: Techniques (3.T.T)', star: 'Comprehension Strategies and Constructing Meaning; Analyzing Literary Text', match: ['T.T'], legacy: ['main_idea', 'key_details'] },
-    { id: 'evidence', subject: 'ela', name: 'Reading: evidence, purpose and text structure', ga: 'Texts: Context, Structure & Style, Research & Analysis (3.T.C, 3.T.SS, 3.T.RA, 3.P)', star: "Understanding Author's Craft; Analyzing Argument and Evaluating Text", match: ['T.RA', 'T.C', 'T.SS', 'P.'] },
-    { id: 'vocabulary', subject: 'ela', name: 'Vocabulary', ga: 'Language: Vocabulary (3.L.V)', star: 'Word Knowledge and Skills', match: ['L.V'], legacy: ['vocabulary_in_context'] },
-    { id: 'grammar', subject: 'ela', name: 'Grammar and conventions', ga: 'Language: Grammar & Conventions (3.L.GC)', star: '', match: ['L.GC'], legacy: ['plural_nouns'] },
+    { id: 'place_value', short: 'Place value', subject: 'math', name: 'Place value and rounding', ga: 'Numerical Reasoning (3.NR.1)', star: 'Numbers and Operations', match: ['NR.1'], gen: ['rounding'] },
+    { id: 'add_subtract', short: 'Add and subtract', subject: 'math', name: 'Addition and subtraction', ga: 'Patterning & Algebraic Reasoning (3.PAR.2)', star: 'Numbers and Operations', match: ['PAR.2'], gen: ['addition_within_1000', 'subtraction_within_1000'] },
+    { id: 'multiply_divide', short: 'Multiply and divide', subject: 'math', name: 'Multiplication and division', ga: 'Patterning & Algebraic Reasoning (3.PAR.3)', star: 'Numbers and Operations; Algebra', match: ['PAR.3'], gen: ['multiplication_facts', 'division_facts'] },
+    { id: 'fractions', short: 'Fractions', subject: 'math', name: 'Fractions', ga: 'Numerical Reasoning (3.NR.4)', star: 'Numbers and Operations', match: ['NR.4', 'NR.5'] },
+    { id: 'measurement', short: 'Measurement', subject: 'math', name: 'Measurement, time and data', ga: 'Measurement & Data Reasoning (3.MDR.5)', star: 'Geometry and Measurement; Data Analysis, Statistics, and Probability', match: ['MDR.5', 'MDR.6'] },
+    { id: 'geometry', short: 'Shapes', subject: 'math', name: 'Shapes, area and perimeter', ga: 'Geometric & Spatial Reasoning (3.GSR.6, 7, 8)', star: 'Geometry and Measurement', match: ['GSR.6', 'GSR.7', 'GSR.8'], gen: ['area_rectangles'] },
+    { id: 'grade4_numbers', short: 'Larger numbers', subject: 'math', name: 'Larger numbers (grade 4)', ga: 'Grade 4 Numerical Reasoning (4.NR.2)', star: 'Numbers and Operations', match: ['NR.2'], ext: true },
+    { id: 'reading', short: 'Reading', subject: 'ela', name: 'Reading: main idea, details and how ideas connect', ga: 'Texts: Techniques (3.T.T)', star: 'Comprehension Strategies and Constructing Meaning; Analyzing Literary Text', match: ['T.T'], legacy: ['main_idea', 'key_details'] },
+    { id: 'evidence', short: 'Evidence', subject: 'ela', name: 'Reading: evidence, purpose and text structure', ga: 'Texts: Context, Structure & Style, Research & Analysis (3.T.C, 3.T.SS, 3.T.RA, 3.P)', star: "Understanding Author's Craft; Analyzing Argument and Evaluating Text", match: ['T.RA', 'T.C', 'T.SS', 'P.'] },
+    { id: 'vocabulary', short: 'Vocabulary', subject: 'ela', name: 'Vocabulary', ga: 'Language: Vocabulary (3.L.V)', star: 'Word Knowledge and Skills', match: ['L.V'], legacy: ['vocabulary_in_context'] },
+    { id: 'grammar', short: 'Grammar', subject: 'ela', name: 'Grammar and conventions', ga: 'Language: Grammar & Conventions (3.L.GC)', star: '', match: ['L.GC'], legacy: ['plural_nouns'] },
   ];
   // Workbench upgrades, bought with stars. vals[k] is the number the game uses at level k (vals[0] is the starting value);
   // price[k] is the cost of going from level k to k + 1. None of these touches questions or scoring.
@@ -124,27 +129,42 @@
     const rating = rows.length < 4 ? 0 : pct < .6 ? 1 : pct < .85 ? 2 : 3;
     return { n: rows.length, c, recentN: last.length, recentC: rc, pct, rating, label: LABEL[rating] };
   }
+  // Grade badge. Grade 3 until every grade 3 area (the ten without ext) is rated Strong at the same time; then Grade 4
+  // for good. Judged from the ratings above; the save keeps only the time it was first reached (S.grade4), so that a
+  // later dip in one rating does not take the badge back. gradeReached() is the one check for anything that opens at
+  // Grade 4 (the grade 4 practice area now, Grade 4 chapters later).
+  const GRADE3 = AREAS.filter(a => !a.ext);
+  function gradeStatus() {
+    const rows = GRADE3.map(a => ({ id: a.id, name: a.name, short: a.short, subject: a.subject, ...areaStats(a.id) }));
+    const strong = rows.filter(r => r.rating === 3), left = rows.filter(r => r.rating !== 3);
+    const grade = S.grade4 || !left.length ? 4 : 3;
+    return { grade, strong: strong.length, total: rows.length, left, rows };
+  }
+  const gradeReached = () => gradeStatus().grade;
+  const extOpen = () => gradeReached() >= 4;
   // The questions a stage may use.
   function bankFor(spec) {
     const { subject = 'mix', war, ids, passages, area, assess } = spec, allowed = spec.skills;
-    const hasIds = ids && ids.length, hasSk = !area && allowed && allowed.length;
+    const hasIds = ids && ids.length, hasSk = allowed && allowed.length;   // a stage's own skill list narrows the bank even when an area is chosen, so the dialogue and the questions agree
     let bank = window.QUESTIONS.filter(q => hasIds ? ids.includes(q.id) : (subject === 'mix' || q.subject === subject) && (assess ? q.war === 'assessment' : q.war !== 'assessment' && (!q.war || !war || q.war === war)));
     if (passages && passages.length) {
       const texts = new Set(window.QUESTIONS.filter(q => passages.includes(q.id) && q.passage).map(q => q.passage));
       bank = bank.filter(q => q.passage ? texts.has(q.passage) : (!hasSk || allowed.includes(q.skill)));
     } else if (hasSk) bank = bank.filter(q => allowed.includes(q.skill));
     if (area) bank = bank.filter(q => areaId(q.skill) === area);
-    const gens = subject !== 'ela' && !hasIds && !assess ? Object.keys(GEN).filter(k => area ? areaId(k) === area : (!hasSk || allowed.includes(k))) : [];
+    else if (!assess && !extOpen()) bank = bank.filter(q => !(areaOf(q.skill) || {}).ext);   // grade 4 practice stays closed until Grade 4
+    const gens = subject !== 'ela' && !hasIds && !assess ? Object.keys(GEN).filter(k => (!area || areaId(k) === area) && (!hasSk || allowed.includes(k))) : [];
     return { bank, gens };
   }
 
   const Learn = {
-    AREAS, areaOf, areaStats,
+    AREAS, areaOf, areaStats, gradeStatus, gradeReached,
     // Choose the one skill area a stage will work on: the weakest area that this stage has enough questions for.
     // Areas served in the last few stages are pushed back so that he is not given the same area every time.
     pickArea(spec) {
       const need = (spec.n || 3) + 1;
-      let c = AREAS.filter(a => spec.subject === 'mix' || !spec.subject || a.subject === spec.subject)
+      const ext = extOpen();   // the grade 4 practice area is offered only from Grade 4 on
+      let c = AREAS.filter(a => (spec.subject === 'mix' || !spec.subject || a.subject === spec.subject) && (!a.ext || ext))
         .map(a => { const b = bankFor({ ...spec, area: a.id }); return { a, size: b.gens.length ? 99 : b.bank.length }; }).filter(x => x.size >= need);
       if (!c.length) return null;
       const score = x => { const r = areaStats(x.a.id); return (r.rating === 0 ? .5 : 1 - r.pct) - .2 * S.recentAreas.slice(-3).filter(i => i === x.a.id).length - (x.a.ext ? .35 : 0) + Math.random() * .05; };
@@ -249,6 +269,35 @@
       for (const b of got) S.badges[b.id] = Date.now();
       if (got.length) save();
       return got;
+    },
+    // Records Grade 4 the first time every grade 3 area is Strong. Returns true only on that call (to announce once).
+    checkGrade() {
+      if (S.grade4 || gradeStatus().left.length) return false;
+      S.grade4 = Date.now(); save(); return true;
+    },
+    // ---- codename and letters from Dad (S.codename, S.parentNotes, S.letterCount) ----
+    // Kept only in this save (and so in the backup copy, the report file and restore), never in the game files.
+    codename() { return S.codename || null; },
+    setCodename(c) { S.codename = c ? { adj: String(c.adj), animal: String(c.animal), action: String(c.action), t: Date.now() } : null; save(); },
+    codeShort() { const c = S.codename; return c ? `${c.adj} ${c.animal}` : ''; },
+    codeFull() { const c = S.codename; return c ? `${c.adj} ${c.animal}, ${c.action}` : ''; },
+    // when: 'any', 'start' (chapter start), 'return' (coming back to the game), 'hard' (after a hard stage), 'done' (level finished)
+    notes() { return S.parentNotes; },
+    saveNote(i, text, when) {
+      text = String(text || '').trim();
+      if (!text) { if (i != null && S.parentNotes[i]) S.parentNotes.splice(i, 1); save(); return; }
+      if (i != null && S.parentNotes[i]) Object.assign(S.parentNotes[i], { text, when: when || 'any' });
+      else S.parentNotes.push({ text, when: when || 'any', shown: 0, t: Date.now() });
+      save();
+    },
+    deleteNote(i) { S.parentNotes.splice(i, 1); save(); },
+    // A parent's letter for this moment comes first (the one shown least often); otherwise the next built-in letter in turn.
+    pickLetter(kind, defaults) {
+      const own = S.parentNotes.filter(n => n.text.trim() && (!n.when || n.when === 'any' || n.when === kind));
+      if (own.length) { const n = own.reduce((a, b) => (b.shown | 0) < (a.shown | 0) ? b : a); n.shown = (n.shown | 0) + 1; save(); return { text: n.text, own: true }; }
+      if (!defaults || !defaults.length) return null;
+      const k = S.letterCount[kind] | 0; S.letterCount[kind] = k + 1; save();
+      return { text: defaults[k % defaults.length], own: false };
     },
     levelDone(id) { return !!S.levels[id]; },
     completeLevel(id) { S.levels[id] = true; delete S.progress[id]; save(); },

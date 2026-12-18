@@ -11,7 +11,15 @@
   const KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
     Enter: 'a', Space: 'a', KeyJ: 'x', KeyK: 'b', Escape: 'start', KeyP: 'start',
     Digit1: 'n1', Digit2: 'n2', Digit3: 'n3', Digit4: 'n4', Numpad1: 'n1', Numpad2: 'n2', Numpad3: 'n3', Numpad4: 'n4' };
+  let secret = '', comboT = 0;
   addEventListener('keydown', e => {
+    const tag = e.target && e.target.tagName;
+    if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;   // typing a letter on the parent screen
+    // Parent screen: hold Shift and type P A R E N T (see LEVEL_FORMAT.md). Shifted letters do nothing else in the game.
+    if (e.shiftKey && /^Key[A-Z]$/.test(e.code) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      secret = (secret + e.code[3]).slice(-6); if (secret === 'PARENT') { secret = ''; pressed.parent = true; }
+      e.preventDefault(); return;
+    }
     if (e.code === 'KeyF') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); return; }
     if (e.metaKey || e.ctrlKey || e.altKey) return;   // leave system shortcuts alone (macOS sends no keyup for keys released under Cmd)
     const k = KEYMAP[e.code]; if (!k) return;
@@ -26,6 +34,8 @@
       const b = i => p.buttons[i] && p.buttons[i].pressed, ax = p.axes;
       now.up = b(12) || ax[1] < -.5; now.down = b(13) || ax[1] > .5; now.left = b(14) || ax[0] < -.5; now.right = b(15) || ax[0] > .5;
       now.a = b(0); now.b = b(1); now.x = b(2) || b(3) || b(5) || b(7); now.start = b(9);   // Cross, Circle, Square (Triangle, R1, R2 also toss), Options
+      // Parent screen: hold L1 + R1 + Share (Create) together for two seconds.
+      if (b(4) && b(5) && b(8)) { if (++comboT === 120) pressed.parent = true; } else comboT = 0;
     }
     for (const k in now) if (now[k] && !padPrev[k]) pressed[k] = true;
     pad = padPrev = now;
@@ -62,8 +72,25 @@
     const sv = Learn.progress(L.id), resume = sv && Object.keys(sv.flags).length > 0;
     if (resume) { flags = { ...sv.flags }; if (!blocked(sv.home.x, sv.home.y)) { P.x = sv.home.x; P.y = sv.home.y; P.home = { ...sv.home }; } }
     $('hud').style.display = $('prog').style.display = 'block'; hud();
-    say(resume ? [{ who: 'Tock', text: 'Welcome back, Scout. I kept your place. ' + ((L.goals.find(gl => !flags[gl.flag]) || {}).text || '') }] : [...(story().before || []), ...L.intro], () => { mode = 'play'; });
+    const first = !welcomed; welcomed = true;   // the first level opened in this visit counts as coming back to the game
+    const opening = resume ? [...(first ? letter('return') : []), { who: 'Tock', text: 'Welcome back, {name}. I kept your place. ' + ((L.goals.find(gl => !flags[gl.flag]) || {}).text || '') }]
+      : [...letter('start'), ...(story().before || []), ...L.intro];
+    const go = () => say(opening, () => { mode = 'play'; });
+    // A save from before codenames that is past Training Camp holds the ceremony now.
+    if (!Learn.codename() && Learn.levelDone('training_camp') && L.id !== 'training_camp' && SD().codenames) say(SD().codenameIntro, () => namingCeremony(() => say(SD().codenameDone, go)));
+    else go();
   }
+  let welcomed = false;
+  const SD = () => window.STORY || {};
+  // ---------- letters from Dad (defaults in data/story.js; a parent's own letters, typed on the parent screen, come first) ----------
+  let hardAt = -1e9;
+  function letter(kind) {
+    if (kind === 'hard') { if (Date.now() - hardAt < 180000) return []; hardAt = Date.now(); }   // at most one every three minutes
+    const lt = Learn.pickLetter(kind, (SD().letters || {})[kind]);
+    return lt ? [{ who: 'A letter from Dad', text: lt.text, letter: true }] : [];
+  }
+  // {name}: the short codename (adjective and animal); {fullname}: the whole codename. "Scout" until one is chosen.
+  const fill = s => String(s || '').replace(/\{name\}/g, Learn.codeShort() || 'Scout').replace(/\{fullname\}/g, Learn.codeFull() || 'Scout');
   // Story chapter for this level (data/story.js): before, beats (keyed by number of missions done), outroPre, after.
   const story = () => (window.STORY && window.STORY.chapters[L.id]) || {};
   const goalsDone = () => L.goals.filter(gl => flags[gl.flag]).length;
@@ -78,11 +105,12 @@
   // ---------- dialogue ----------
   let dq = [], dDone = null;
   function say(lines, done) {
-    dq = (lines || []).map(l => typeof l === 'string' ? { text: l } : l); dDone = done || null;
+    dq = (lines || []).map(l => typeof l === 'string' ? { text: l } : l).filter(l => !l.named || Learn.codename()); dDone = done || null;
     if (!dq.length) { if (dDone) dDone(); else mode = 'play'; return; }
     mode = 'dialog'; showLine();
   }
-  function showLine() { $('dialog').style.display = 'block'; $('dwho').textContent = dq[0].who || ''; $('dtext').textContent = dq[0].text; playVoice(dq[0]); }
+  // The voice clip is looked up by the line as written, so a line with {name} in it plays no clip.
+  function showLine() { const dl = $('dialog'); dl.style.display = 'block'; dl.className = 'panel' + (dq[0].letter ? ' letter' : ''); $('dwho').textContent = fill(dq[0].who); $('dtext').textContent = fill(dq[0].text); playVoice(dq[0]); }
 
   // ---------- spoken lines (audio/manifest.js sets window.VOICE; missing audio or a blocked play() leaves the game silent) ----------
   // Same hash as tools/make_voices.py: 32-bit FNV-1a over the UTF-16 code units of who + '\u001f' + text.
@@ -93,6 +121,7 @@
   }
   let voiceClip = null;
   const voiceOn = () => Learn.setting('voices', true) !== false;
+  const SPEEDS = [1, 1.5, 2], voiceSpeed = () => { const v = Learn.setting('voiceSpeed', 1.5); return SPEEDS.includes(v) ? v : 1.5; };
   function stopVoice() { try { if (voiceClip) { voiceClip.pause(); voiceClip = null; } } catch (e) { voiceClip = null; } }
   function playVoice(line) {
     stopVoice();
@@ -100,8 +129,19 @@
       if (!voiceOn() || typeof Audio === 'undefined' || !window.VOICE) return;
       const src = window.VOICE[voiceHash(line.who, line.text)]; if (!src) return;
       const a = new Audio(src); voiceClip = a;
+      a.preservesPitch = true; a.playbackRate = voiceSpeed();   // the clips are recorded at normal pace; the speed is a setting
       const p = a.play(); if (p && p.catch) p.catch(() => {});
     } catch (e) { voiceClip = null; }
+  }
+  // After a true-history reading question is answered (not fiction, not an assessment), the True Fact narrator restates the
+  // right answer. tools/make_voices.py makes one clip per question: the explanation alone when it already names the answer,
+  // otherwise 'The answer is <choice>. ' + explanation. A question without a clip stays silent.
+  const FACT_VOICE = 'True Fact';
+  function answerVoice(q) {
+    if (!Q || Q.spec.assess || !q || q.fiction || !(q.facts && q.facts.length) || !q.explain || !window.VOICE) return null;
+    const c = String(q.choices[q.answer]).replace(/[.!?\s]+$/, '');
+    for (const text of [q.explain, 'The answer is ' + c + '. ' + q.explain]) if (window.VOICE[voiceHash(FACT_VOICE, text)]) return { who: FACT_VOICE, text };
+    return null;
   }
   function stepDialog() {
     if (!hit('a')) return;
@@ -125,15 +165,17 @@
   // (Needs work to Getting there, or Getting there to Strong). The assessment chapter awards nothing.
   const awardsStars = () => !Q.spec.assess && L.id !== 'assessment';
   function nextQ() {
+    stopVoice();
     Q.q = Learn.next({ ...Q.spec, askedIds: Q.ids });
     if (!Q.q) { if (Q.asked) return showResult(); $('quiz').style.display = 'none'; mode = 'play'; const d = Q.done; Q = null; return d(); }
     if (Q.q.id) Q.ids.push(Q.q.id); Q.sel = 0; Q.shown = false; Q.flagged = false; renderQuiz();
   }
   function showResult() {
+    stopVoice();
     Q.result = true;
     if (awardsStars()) {
       const n = stageStars(), r = Q.spec.area ? Learn.areaStats(Q.spec.area) : null, dbl = !!r && Q.before >= 1 && r.rating > Q.before;
-      Q.award = { n: dbl ? 2 * n : n, dbl, label: r ? r.label : '', bank: Learn.awardStars(dbl ? 2 * n : n), badges: Learn.checkBadges() };
+      Q.award = { n: dbl ? 2 * n : n, dbl, label: r ? r.label : '', bank: Learn.awardStars(dbl ? 2 * n : n), badges: Learn.checkBadges(), grade: Learn.checkGrade() };
     }
     renderQuiz();
   }
@@ -151,6 +193,7 @@
         if (A.dbl) add('explain', `Your rating went up to ${A.label}, so this stage pays double!`);
         add('explain', `+${A.n} ★ for your star bank.   Star bank: ${A.bank} ★   (spend stars at the Workbench in the menu)`);
         for (const b of A.badges) add('explain', `New badge: ${b.name}! ${b.what}`);
+        if (A.grade) add('explain', GRADE_NOTICE);
       }
       add('hint', '✕ continue');
       return;
@@ -168,7 +211,13 @@
     add('hint', (Q.shown ? '✕ continue' : '↑ ↓ choose   ✕ answer   (keyboard: 1-4)') + (Q.flagged ? '      Marked for a grown-up to check.' : '      ○ / K: something is wrong with this question'));
   }
   function stepQuiz() {
-    if (Q.result) { if (hit('a')) { $('quiz').style.display = 'none'; mode = 'play'; const d = Q.done; Q = null; d(); } return; }
+    if (Q.result) {
+      if (hit('a')) {   // a stage with one result star is a hard one: a letter from Dad comes before the game goes on
+        $('quiz').style.display = 'none'; mode = 'play'; const d = Q.done, hard = stageStars() === 1; Q = null;
+        const lt = hard ? letter('hard') : []; if (lt.length) say(lt, d); else d();
+      }
+      return;
+    }
     const n = Q.q.choices.length;
     if (hit('b') && !Q.flagged) { Learn.flagQuestion(Q.q); Q.flagged = true; renderQuiz(); }
     if (!Q.shown) {
@@ -178,7 +227,7 @@
       if (hit('a')) {
         Q.ok = Q.sel === Q.q.answer; Learn.record(Q.q, Q.ok, Q.sel); Q.asked++; if (Q.ok) Q.got++;
         if (Q.spec.assess) { if (Q.asked >= Q.need) showResult(); else nextQ(); }   // an assessment gives no hints or explanations
-        else { Q.shown = true; renderQuiz(); }
+        else { Q.shown = true; renderQuiz(); const v = answerVoice(Q.q); if (v) playVoice(v); }
       }
     } else if (hit('a')) {
       if (Q.got >= Q.need) showResult(); else nextQ();
@@ -205,7 +254,7 @@
     if (by && has('bounce')) by.stun = 40;
     const a = Math.atan2(P.y - fromY, P.x - fromX);
     for (let i = 0; i < 10; i++) { const nx = P.x + Math.cos(a) * 2, ny = P.y + Math.sin(a) * 2; if (!blocked(nx, ny)) { P.x = nx; P.y = ny; } }
-    if (P.hearts <= 0) { P.hearts = up('heart'); P.x = P.home.x; P.y = P.home.y; say(['The Compass pulls you back to your last safe spot. Rest, then try again.']); }
+    if (P.hearts <= 0) { P.hearts = up('heart'); P.x = P.home.x; P.y = P.home.y; say(['The Compass pulls you back to your last safe spot. Rest, then try again.', ...letter('hard')]); }
   }
   function hud() {
     const done = L.goals.filter(gl => flags[gl.flag]).length, total = L.goals.length, goal = L.goals.find(gl => !flags[gl.flag]);
@@ -286,7 +335,13 @@
       else if (e.kind === 'exit' && d < 10) {
         const left = L.goals.filter(gl => !flags[gl.flag]);
         if (left.length) { P.y += 6; say(['Not yet. ' + left[0].text]); }
-        else { Learn.completeLevel(L.id); say([...(story().outroPre || []), ...L.outro, ...(story().after || [])], openMenu); }
+        else {
+          Learn.completeLevel(L.id);
+          const outro = [...(story().outroPre || []), ...L.outro], rest = [...(story().after || []), ...letter('done')];
+          // The end of Training Camp holds the codename ceremony (once; the parent screen can change the codename later).
+          if (L.id === 'training_camp' && !Learn.codename() && SD().codenames) say([...outro, ...SD().codenameIntro], () => namingCeremony(() => say([...SD().codenameDone, ...rest], openMenu)));
+          else say([...outro, ...rest], openMenu);
+        }
       } else if ((e.kind === 'npc' || e.kind === 'barrier') && d < nearD && !(e.kind === 'barrier' && flags[e.requires])) { near = e; nearD = d; }
     }
     ents = ents.filter(e => !e.gone);
@@ -298,9 +353,20 @@
 
   function draw() { if (L) R3D.draw({ P, ents, shots, flags, frame, near: mode === 'play' ? P.near : null }); }
 
+  // ---------- grade badge (Learn.gradeStatus in learning.js) ----------
+  const GRADE_NOTICE = 'Grade 4 is open. All ten grade 3 skills are Strong.';
+  // The badge for the menu header and the report: the grade, and until Grade 4 the count and the skills not yet Strong.
+  function gradeBadge(full) {
+    const g = Learn.gradeStatus();
+    if (g.grade >= 4) return `<div class="grade"><span class="gbadge g4">Grade 4</span><span class="gline">All ${g.total} grade 3 skills Strong</span></div>`;
+    const left = g.left.map(r => esc(full ? `${r.name} (${r.label})` : r.short)).join(full ? '<br>' : '  ·  ');
+    return `<div class="grade"><span class="gbadge">Grade 3</span><span class="gline">${g.strong} of ${g.total} skills Strong</span></div>` +
+      `<div class="gleft">${full ? 'Still to reach Strong for Grade 4:<br>' : 'For Grade 4, reach Strong in: '}${left}</div>`;
+  }
+
   // ---------- menus ----------
   let M = { sel: 0, view: 'main' };
-  function openMenu() { mode = 'menu'; M = { sel: 0, view: 'main' }; $('hud').style.display = $('prog').style.display = 'none'; renderMenu(); }
+  function openMenu() { mode = 'menu'; M = { sel: 0, view: 'main', notice: Learn.checkGrade() ? GRADE_NOTICE : '' }; $('hud').style.display = $('prog').style.display = 'none'; renderMenu(); }
   const hasAssessment = () => window.QUESTIONS.some(q => q.war === 'assessment');
   // A level opens when the one before it is finished. The assessment chapter does not hold the others back until its questions exist.
   const unlocked = i => i === 0 || Learn.levelDone(window.LEVELS[i - 1].id) || (window.LEVELS[i - 1].id === 'assessment' && !hasAssessment() && unlocked(i - 1));
@@ -312,7 +378,7 @@
       const areaRows = list => list.filter(a => a.n).map(a => `<tr><td>${esc(a.name)}</td><td>${esc(a.ga)}</td><td>${a.recentC} of last ${a.recentN}</td><td>${a.c} of ${a.n}</td><td>${a.rating ? stars(a.rating) + ' ' : ''}${a.label}</td></tr>`).join('');
       const areaTable = list => ['math', 'ela'].map(sub => { const r = areaRows(list.filter(a => a.subject === sub)); return r ? `<h2>${sub === 'math' ? 'Math' : 'Reading and language'}</h2><table><tr><th>Skill area</th><th>Georgia domain</th><th>Recent</th><th>All</th><th>Rating</th></tr>${r}</table>` : ''; }).join('');
       const assess = Learn.areaReport(true);
-      el.innerHTML = '<h1>Progress</h1><div class="sub">↑ ↓ scroll · ▢ save report file · ✕ back</div>' +
+      el.innerHTML = '<h1>Progress</h1><div class="sub">↑ ↓ scroll · ▢ save report file · ✕ back</div>' + gradeBadge(true) +
         (rows.length ? (assess.some(a => a.n) ? '<h2>Assessment chapter only</h2>' + areaTable(assess) + '<h2>All play so far</h2>' : '') + areaTable(Learn.areaReport()) +
           '<h2>By standard (weakest first)</h2><table><tr><th>Skill</th><th>Correct</th><th>Level</th><th></th></tr>' + rows.map(r =>
           `<tr><td>${esc(r.skill.replace(/_/g, ' '))}</td><td>${r.correct} of ${r.attempts}</td><td>${r.level}</td><td>${r.needsReview ? 'practicing' : 'strong'}</td></tr>`).join('') + '</table>' +
@@ -335,12 +401,24 @@
       return;
     }
     if (M.view === 'workbench') return renderWorkbench(el);
-    const items = [...window.LEVELS.map((l, i) => ({ text: `${l.title}${l.year ? '  ·  ' + l.year : ''}${Learn.levelDone(l.id) ? '  ✓' : ''}`, locked: !unlocked(i) })), { text: 'Progress report' }, { text: 'Field journal' }, { text: 'The story so far' }, { text: 'Restore progress from a backup file' }, { text: 'Voices: ' + (voiceOn() ? 'on' : 'off') },
-      benchOpen() ? { text: `Workbench  ·  ${Learn.stars().have} ★ to spend` } : { text: 'Workbench (closed during the Archive Trials)', locked: true }];
-    M.n = items.length;
-    el.innerHTML = '<h1>Study Game</h1><div class="sub">↑ ↓ choose · ✕ select · ▢ action · OPTIONS menu · F fullscreen</div>' +
+    if (M.view === 'roll') {
+      const full = Learn.codeFull(), names = (SD().roll || []).filter(r => !r.after || Learn.levelDone(r.after));
+      el.innerHTML = '<h1>Roll of Scouts</h1><div class="sub">The first page of the Book of Record. Every scout\'s name is on it. ✕ back</div>' +
+        names.map(r => `<div class="card roll">${esc(r.name)}</div>`).join('') +
+        (full ? `<div class="card roll me">${esc(full)}</div>` : '<div class="card roll">Your codename is written here at the end of Training Camp.</div>');
+      return;
+    }
+    if (M.view === 'parent') return renderParent(el);
+    if (M.view === 'letter') return renderLetter(el);
+    const items = [...window.LEVELS.map((l, i) => ({ act: 'level', i, text: `${l.title}${l.year ? '  ·  ' + l.year : ''}${Learn.levelDone(l.id) ? '  ✓' : ''}`, locked: !unlocked(i) })),
+      { act: 'report', text: 'Progress report' }, { act: 'journal', text: 'Field journal' }, { act: 'story', text: 'The story so far' }, { act: 'roll', text: 'Roll of Scouts' },
+      { act: 'restore', text: 'Restore progress from a backup file' }, { act: 'voices', text: 'Voices: ' + (voiceOn() ? 'on' : 'off') }, { act: 'voiceSpeed', text: 'Voice speed: ' + voiceSpeed() + 'x' },
+      benchOpen() ? { act: 'workbench', text: `Workbench  ·  ${Learn.stars().have} ★ to spend` } : { act: 'workbench', text: 'Workbench (closed during the Archive Trials)', locked: true }];
+    M.n = items.length; M.items = items;
+    el.innerHTML = '<h1>Study Game</h1>' + gradeBadge(false) + (M.notice ? `<div class="wbmsg">${esc(M.notice)}</div>` : '') +
+      '<div class="sub">↑ ↓ choose · ✕ select · ▢ action · OPTIONS menu · F fullscreen</div>' +
       items.map((it, i) => `<div class="item${i === M.sel ? ' sel' : ''}${it.locked ? ' locked' : ''}">${it.locked ? '🔒 ' : ''}${esc(it.text)}</div>`).join('');
-    const cur = el.children && el.children[M.sel + 2]; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
+    const cur = el.querySelectorAll ? el.querySelectorAll('.item')[M.sel] : null; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
   }
   // ---------- workbench: spend stars on upgrades; skill badges listed below ----------
   const benchOpen = () => !(L && L.id === 'assessment');   // no spending in the Archive Trials
@@ -375,6 +453,8 @@
   }
   function stepMenu() {
     if (M.view === 'workbench') return stepWorkbench();
+    if (M.view === 'parent') return stepParent();
+    if (M.view === 'letter') { if (hit('b') || hit('start')) closeLetter(); return; }   // the letter editor is typed and clicked; ○ cancels
     if (M.view !== 'main') {
       const el = $('menu');
       if (hit('up')) el.scrollTop -= 90; if (hit('down')) el.scrollTop += 90;
@@ -385,32 +465,116 @@
     if (hit('up')) { M.sel = (M.sel + M.n - 1) % M.n; renderMenu(); }
     if (hit('down')) { M.sel = (M.sel + 1) % M.n; renderMenu(); }
     if (hit('a')) {
-      const n = window.LEVELS.length;
-      if (M.sel === n) { M.view = 'report'; renderMenu(); }
-      else if (M.sel === n + 1) { M.view = 'journal'; renderMenu(); }
-      else if (M.sel === n + 2) { M.view = 'story'; renderMenu(); }
-      else if (M.sel === n + 3) {   // pick a report file saved earlier; its contents replace the save in this browser
+      const it = M.items[M.sel];
+      if (it.act === 'report' || it.act === 'journal' || it.act === 'story' || it.act === 'roll') { M.view = it.act; renderMenu(); }
+      else if (it.act === 'restore') {   // pick a report file saved earlier; its contents replace the save in this browser
         const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
         inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { if (Learn.restore(String(rd.result))) location.reload(); else alert('That file is not a Study Game report.'); }; rd.readAsText(f); };
         inp.click();
       }
-      else if (M.sel === n + 4) { Learn.setSetting('voices', !voiceOn()); renderMenu(); }
-      else if (M.sel === n + 5) {
+      else if (it.act === 'voices') { Learn.setSetting('voices', !voiceOn()); renderMenu(); }
+      else if (it.act === 'voiceSpeed') { Learn.setSetting('voiceSpeed', SPEEDS[(SPEEDS.indexOf(voiceSpeed()) + 1) % SPEEDS.length]); renderMenu(); }
+      else if (it.act === 'workbench') {
         if (benchOpen()) { const nb = Learn.checkBadges(); M.view = 'workbench'; M.wsel = 0; M.msg = nb.map(b => `New badge: ${b.name}! ${b.what}`).join('  '); renderMenu(); }
       }
-      else if (unlocked(M.sel)) { $('menu').style.display = 'none'; loadLevel(M.sel); }
+      else if (it.act === 'level' && unlocked(it.i)) { $('menu').style.display = 'none'; loadLevel(it.i); }
     }
+  }
+
+  // ---------- parent screen (hidden: see openParent callers in loop and pollPad, and LEVEL_FORMAT.md) ----------
+  // Sets or changes the codename and holds a parent's own letters. Everything here lives only in the save.
+  const WHEN = { any: 'Any time', start: 'Start of a chapter', return: 'Coming back to the game', hard: 'After a hard stage', done: 'Level finished' };
+  function openParent() { stopVoice(); $('dialog').style.display = 'none'; $('hud').style.display = $('prog').style.display = 'none'; mode = 'menu'; M = { sel: 0, view: 'parent', psel: 0 }; renderMenu(); }
+  const parentItems = () => [{ act: 'code' }, { act: 'new' }, ...Learn.notes().map((n, i) => ({ act: 'edit', i })), { act: 'leave' }];
+  function renderParent(el) {
+    const its = parentItems(), full = Learn.codeFull(), L0 = SD().letters || {};
+    const text = it => it.act === 'code' ? `Codename: <b>${full ? esc(full) : 'not chosen yet'}</b>   (✕ choose ${full ? 'a new one' : 'it now'})`
+      : it.act === 'new' ? '✎ Write a new letter' : it.act === 'leave' ? 'Leave the parent screen'
+      : (n => `<span class="when">${esc(WHEN[n.when] || WHEN.any)}</span> ${esc(n.text.length > 90 ? n.text.slice(0, 90) + '…' : n.text)}`)(Learn.notes()[it.i]);
+    el.innerHTML = '<h1>Parent screen</h1><div class="sub">For grown-ups. ↑ ↓ choose · ✕ select · ○ leave. The codename and your letters are kept only in this browser\'s save and in backup files. Your letters are shown in place of the built-in ones. Type {name} in a letter to put in the codename.</div>' +
+      its.map((it, i) => `<div class="item pitem${i === M.psel ? ' sel' : ''}">${text(it)}</div>`).join('') +
+      '<h2>Built-in letters (used when you have written none for that moment)</h2>' +
+      Object.keys(L0).map(k => `<div class="card"><b>${esc(WHEN[k] || k)}</b><br>${L0[k].map(t => esc(fill(t))).join('<br>')}</div>`).join('');
+    const cur = el.querySelectorAll ? el.querySelectorAll('.pitem')[M.psel] : null; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
+  }
+  function stepParent() {
+    const its = parentItems(), n = its.length;
+    if (hit('up')) { M.psel = (M.psel + n - 1) % n; renderMenu(); }
+    if (hit('down')) { M.psel = (M.psel + 1) % n; renderMenu(); }
+    if (hit('b') || hit('start')) { M = { sel: 0, view: 'main' }; renderMenu(); return; }
+    if (hit('a')) {
+      const it = its[M.psel];
+      if (it.act === 'code') { const back = () => { mode = 'menu'; M.view = 'parent'; $('hud').style.display = $('prog').style.display = 'none'; renderMenu(); }; namingCeremony(back, back); }
+      else if (it.act === 'new') { M.view = 'letter'; M.edit = null; renderMenu(); }
+      else if (it.act === 'edit') { M.view = 'letter'; M.edit = it.i; renderMenu(); }
+      else { M = { sel: 0, view: 'main' }; renderMenu(); }
+    }
+  }
+  function renderLetter(el) {
+    const n = M.edit != null ? Learn.notes()[M.edit] : null;
+    el.innerHTML = `<h1>${n ? 'Change a letter' : 'New letter'}</h1><div class="sub">Type with the keyboard. Ctrl + Enter saves, Esc cancels (or ○ on the controller). Saving an empty letter deletes it.</div>` +
+      '<textarea id="ltext" rows="6"></textarea><div class="lrow">Show it: <select id="lwhen">' + Object.keys(WHEN).map(k => `<option value="${k}">${WHEN[k]}</option>`).join('') + '</select></div>' +
+      `<div class="lrow"><button id="lsave">Save</button> <button id="lcancel">Cancel</button>${n ? ' <button id="ldel">Delete this letter</button>' : ''}</div>`;
+    const ta = $('ltext'), wh = $('lwhen');
+    ta.value = n ? n.text : ''; wh.value = n ? (n.when || 'any') : 'any';
+    const keep = () => { Learn.saveNote(M.edit, ta.value, wh.value); closeLetter(); };
+    $('lsave').onclick = keep; $('lcancel').onclick = closeLetter; if (n) $('ldel').onclick = () => { Learn.deleteNote(M.edit); closeLetter(); };
+    ta.onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); keep(); } else if (e.key === 'Escape') { e.preventDefault(); closeLetter(); } };
+    if (ta.focus) setTimeout(() => ta.focus(), 0);
+  }
+  function closeLetter() { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); M.view = 'parent'; M.edit = null; M.psel = Math.min(M.psel, parentItems().length - 1); renderMenu(); }
+
+  // ---------- codename ceremony: one word from each list in data/story.js, chosen with the D-pad ----------
+  const NAME_STEPS = [{ key: 'adjectives', title: 'Pick a word that describes you', cols: 5 }, { key: 'animals', title: 'Pick an animal', cols: 5 }, { key: 'actions', title: 'Pick what you are doing', cols: 2 }];
+  let NC = null;
+  function namingCeremony(done, cancel) {
+    const C = SD().codenames, cur = Learn.codename();
+    NC = { step: 0, done, cancel: cancel || null, pick: [null, null, null], sel: [0, 0, 0] };
+    if (cur) [cur.adj, cur.animal, cur.action].forEach((w, k) => { const i = C[NAME_STEPS[k].key].indexOf(w); if (i >= 0) NC.sel[k] = i; });
+    stopVoice(); $('dialog').style.display = 'none'; $('hud').style.display = $('prog').style.display = 'none'; mode = 'name'; renderName();
+  }
+  function renderName() {
+    const el = $('menu'), C = SD().codenames, p = NC.pick, s = NC.step; el.style.display = 'block';
+    const part = (k, blank) => p[k] ? `<span class="cnpart">${esc(p[k])}</span>` : (k === s ? `<span class="cnnow">${blank}</span>` : `<span class="cnblank">${blank}</span>`);
+    let html = `<h1>Your codename</h1><div class="cnprev">${part(0, 'word')} ${part(1, 'animal')}, ${part(2, 'doing what')}</div>`;
+    if (s < 3) {
+      const st = NAME_STEPS[s], list = C[st.key];
+      html += `<div class="sub">Step ${s + 1} of 3: ${st.title}.   ↑ ↓ ← → move · ✕ pick${s > 0 || NC.cancel ? ' · ○ go back' : ''}</div>` +
+        `<div class="cngrid" style="grid-template-columns:repeat(${st.cols},1fr)">` + list.map((w, i) => `<div class="cn${i === NC.sel[s] ? ' sel' : ''}">${esc(w)}</div>`).join('') + '</div>';
+    } else html += '<div class="cnok">This is your secret codename. Scouts never use their real names on a mission.</div><div class="sub">✕ keep it · ○ change the last part</div>';
+    el.innerHTML = html;
+    const cur = el.querySelectorAll ? el.querySelectorAll('.cn.sel')[0] : null; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
+  }
+  function stepName() {
+    const s = NC.step;
+    if (s < 3) {
+      const n = SD().codenames[NAME_STEPS[s].key].length, cols = NAME_STEPS[s].cols; let i = NC.sel[s];
+      if (hit('left')) i = (i + n - 1) % n;
+      if (hit('right')) i = (i + 1) % n;
+      if (hit('up') && i - cols >= 0) i -= cols;
+      if (hit('down') && i + cols < n) i += cols;
+      if (i !== NC.sel[s]) { NC.sel[s] = i; renderName(); }
+      if (hit('a')) { NC.pick[s] = SD().codenames[NAME_STEPS[s].key][i]; NC.step++; renderName(); }
+      else if (hit('b')) { if (s > 0) { NC.step--; NC.pick[NC.step] = null; renderName(); } else if (NC.cancel) { const c = NC.cancel; NC = null; c(); } }
+    } else if (hit('a')) {
+      Learn.setCodename({ adj: NC.pick[0], animal: NC.pick[1], action: NC.pick[2] });
+      $('menu').style.display = 'none'; if (L && P) $('hud').style.display = $('prog').style.display = 'block';
+      mode = 'play'; const d = NC.done; NC = null; d();
+    } else if (hit('b')) { NC.step = 2; NC.pick[2] = null; renderName(); }
   }
 
   function loop() {
     frame++; pollPad();
-    if (mode === 'play') stepPlay(); else if (mode === 'dialog') stepDialog(); else if (mode === 'quiz') stepQuiz(); else stepMenu();
+    if (hit('parent') && (mode === 'play' || mode === 'menu' || mode === 'dialog')) openParent();
+    else if (mode === 'play') stepPlay(); else if (mode === 'dialog') stepDialog(); else if (mode === 'quiz') stepQuiz(); else if (mode === 'name') stepName(); else stepMenu();
     draw();
     for (const k in pressed) delete pressed[k];
     requestAnimationFrame(loop);
   }
-  const jump = new URLSearchParams(location.search).get('level');
+  const jump = new URLSearchParams(location.search).get('level'), view = new URLSearchParams(location.search).get('view');
   if (jump !== null && window.LEVELS[+jump]) loadLevel(+jump); else openMenu();
-  if (jump === null && new URLSearchParams(location.search).get('view') === 'workbench') { M.sel = window.LEVELS.length + 5; pressed.a = true; stepMenu(); delete pressed.a; }   // ?view=workbench opens the Workbench
+  if (jump === null && view === 'workbench') { M.sel = M.items.findIndex(it => it.act === 'workbench'); pressed.a = true; stepMenu(); delete pressed.a; }   // ?view=workbench opens the Workbench
+  if (jump === null && view === 'parent') openParent();   // ?view=parent opens the parent screen
+  if (jump === null && view === 'codename' && SD().codenames) namingCeremony(openMenu, openMenu);   // ?view=codename shows the ceremony
   loop();
 })();
