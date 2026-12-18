@@ -9,7 +9,7 @@
   const keys = {}, pressed = {};
   let pad = {}, padPrev = {};
   const KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-    Enter: 'a', Space: 'a', KeyJ: 'x', KeyK: 'b', KeyL: 'gear', KeyG: 'cyc', KeyI: 'fire', KeyO: 'cycle', Escape: 'start', KeyP: 'start',
+    Enter: 'a', Space: 'a', KeyJ: 'x', KeyK: 'b', KeyL: 'gear', KeyG: 'cyc', KeyI: 'fire', KeyO: 'cycle', PageUp: 'sup', PageDown: 'sdn', Escape: 'start', KeyP: 'start',
     Digit1: 'n1', Digit2: 'n2', Digit3: 'n3', Digit4: 'n4', Numpad1: 'n1', Numpad2: 'n2', Numpad3: 'n3', Numpad4: 'n4' };
   let secret = '', comboT = 0;
   addEventListener('keydown', e => {
@@ -35,7 +35,7 @@
     if (p) {
       const b = i => p.buttons[i] && p.buttons[i].pressed, ax = p.axes;
       now.up = b(12) || ax[1] < -.5; now.down = b(13) || ax[1] > .5; now.left = b(14) || ax[0] < -.5; now.right = b(15) || ax[0] > .5;
-      now.a = b(0); now.b = b(1); now.x = b(2) || b(7); now.fire = b(3); now.cycle = b(5); now.start = b(9); now.gear = b(4); now.cyc = b(11);   // L1 uses gear, R3 changes it. Cross, Circle, Square and R2 toss, Triangle fires the weapon, R1 changes it, Options
+      now.a = b(0); now.b = b(1); now.x = b(2) || b(7); now.fire = b(3); now.cycle = b(5); now.start = b(9); now.gear = b(4); now.cyc = b(11); now.sup = ax[3] < -.4 || b(6); now.sdn = ax[3] > .4;   // L1 uses gear, R3 changes it. Cross, Circle, Square and R2 toss, Triangle fires the weapon, R1 changes it, Options
       // Parent screen: hold L1 + R1 + Share (Create) together for two seconds.
       if (b(4) && b(5) && b(8)) { if (++comboT === 120) pressed.parent = true; } else comboT = 0;
     }
@@ -57,7 +57,14 @@
 
   // ---------- world ----------
   let mode = 'menu', L = null, map = [], ents = [], shots = [], flags = {}, P = null, cam = { x: 0, y: 0 };
-  const live = e => !e.appears || flags[e.appears];   // an entity with `appears` stays out of the world until that flag is set
+  // A level with `rounds` (the Archive Trials) opens its Examiners a round at a time: round 1 at once, then one more for each story chapter finished.
+  // Each round is one math and one reading Trial. rounds: [[entity letters], ...]; an Examiner outside the open rounds is not in the world.
+  const roundsOpen = () => !L || !L.rounds ? 99 : Math.min(L.rounds.length, 1 + window.LEVELS.filter(l => !l.rounds && l.id !== 'training_camp' && Learn.levelDone(l.id)).length);
+  const roundOf = letter => L && L.rounds ? L.rounds.findIndex(r => r.includes(letter)) : -1;
+  const closedRound = e => L && L.rounds && roundOf(e.id) >= roundsOpen();
+  const goalClosed = gl => { if (!L.rounds) return false; const k = Object.keys(L.ents).find(c => L.ents[c].flag === gl.flag); return k !== undefined && roundOf(k) >= roundsOpen(); };
+  const goalsOpen = () => L.goals.filter(gl => !flags[gl.flag] && !goalClosed(gl));
+  const live = e => (!e.appears || flags[e.appears]) && !closedRound(e);   // an entity with `appears` stays out of the world until that flag is set
   const tileAt = (tx, ty) => (map[ty] && map[ty][tx]) || '#';
   function solidAt(px, py) {
     const tx = Math.floor(px / T), ty = Math.floor(py / T);
@@ -153,7 +160,7 @@
     c.fillStyle = '#10182c'; c.fillRect(0, 0, w * k, h * k);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const ch = map[y][x]; c.fillStyle = ch === '~' ? '#27456e' : SOLID.has(ch) ? '#2c3552' : '#8f9bb8'; c.fillRect(x * k, y * k, k, k); }
     const dot = (x, y, col, s) => { c.fillStyle = col; c.fillRect(Math.floor(x / T) * k - 1, Math.floor(y / T) * k - 1, k + 2 * (s || 0) + 1, k + 2 * (s || 0) + 1); };
-    const open = new Set(L.goals.filter(gl => !flags[gl.flag]).map(gl => gl.flag));
+    const open = new Set(goalsOpen().map(gl => gl.flag));
     for (const e of ents) {
       if (!live(e)) continue;
       if (e.flag && open.has(e.flag) && (!e.requires || flags[e.requires])) dot(e.x, e.y, '#4aa8ff');
@@ -186,7 +193,7 @@
     if (window.Coop) { Coop.leave(); if (coopOn()) joinCoop(); }
     $('hud').style.display = $('prog').style.display = 'block'; hud();
     const first = !welcomed; welcomed = true;   // the first level opened in this visit counts as coming back to the game
-    const opening = resume ? [...(first ? letter('return') : []), { who: 'Tock', text: 'Welcome back, {name}. I kept your place. ' + ((L.goals.find(gl => !flags[gl.flag]) || {}).text || '') }]
+    const opening = resume ? [...(first ? letter('return') : []), { who: 'Tock', text: 'Welcome back, {name}. I kept your place. ' + ((goalsOpen()[0] || {}).text || '') }]
       : [...letter('start'), ...(story().before || []), ...L.intro];
     const go = () => say(opening, () => { mode = 'play'; });
     // A save from before codenames that is past Training Camp holds the ceremony now.
@@ -275,7 +282,11 @@
   const voiceOn = () => Learn.setting('voices', true) !== false;
   const SPEEDS = [1, 1.25, 1.5, 2], voiceSpeed = () => { const v = Learn.setting('voiceSpeed', 1.25); return SPEEDS.includes(v) ? v : 1.25; };
   let voiceUrl = null;
+  // While a computer or Dad voice is reading a dialog line, ✕ does not skip it (voiceBusy). Ends on the clip ending, an error, a refused play(), or 60 s.
+  let voiceBusy = false, busyTimer = 0;
+  const holdFor = a => { if (!a.addEventListener) return () => {}; voiceBusy = true; if (typeof setTimeout === 'function') { if (typeof clearTimeout === 'function') clearTimeout(busyTimer); busyTimer = setTimeout(() => { if (voiceClip === a) voiceBusy = false; }, 60000); } const done = () => { if (voiceClip === a) voiceBusy = false; }; a.addEventListener('ended', done); a.addEventListener('error', done); return p => { if (p && p.catch) p.catch(done); }; };
   function stopVoice() {
+    voiceBusy = false;
     try { if (voiceClip) voiceClip.pause(); } catch (e) {}
     voiceClip = null;
     if (voiceUrl) { try { URL.revokeObjectURL(voiceUrl); } catch (e) {} voiceUrl = null; }
@@ -289,7 +300,7 @@
       if (blob) { voiceUrl = URL.createObjectURL(blob); src = voiceUrl; }
       const a = new Audio(src); voiceClip = a;
       a.defaultPlaybackRate = 1; a.playbackRate = 1;
-      const p = a.play(); if (p && p.catch) p.catch(() => {});
+      const fail = holdFor(a); const p = a.play(); fail(p);
       return a;
     } catch (e) { voiceClip = null; return null; }
   }
@@ -308,8 +319,8 @@
       const src = window.VOICE[voiceHash(line.who, line.text)]; if (!src) return;
       const a = new Audio(src); voiceClip = a;
       a.preservesPitch = true; a.playbackRate = voiceSpeed();   // the clips are recorded at normal pace; the speed is a setting
-      const p = a.play(); if (p && p.catch) p.catch(() => {});
-    } catch (e) { voiceClip = null; }
+      const fail = holdFor(a); const p = a.play(); fail(p);
+    } catch (e) { voiceClip = null; voiceBusy = false; }
   }
   // After a true-history reading question is answered (not fiction, not an assessment), the True Fact narrator restates the
   // right answer. tools/make_voices.py makes one clip per question: the explanation alone when it already names the answer,
@@ -322,7 +333,9 @@
     return null;
   }
   function stepDialog() {
-    if (!hit('a')) return;
+    scrollText();
+    const hn = $('dialog').querySelector ? $('dialog').querySelector('.hint') : null, want = voiceBusy ? 'listening ...' : '✕ / Enter'; if (hn && hn.textContent !== want) hn.textContent = want;
+    if (!hit('a') || voiceBusy) return;
     dq.shift();
     if (dq.length) return showLine();
     $('dialog').style.display = 'none'; mode = 'play'; stopVoice();
@@ -399,9 +412,17 @@
     });
     if (Q.shown) add('explain', (Q.ok ? 'Correct! ' : 'Not yet. ') + (q.explain || ''));
     if (Q.shown && Q.gain) addHtml('gain', `<span class="drop">${Learn.moneyHtml(Q.gain.pieces, { sm: true, total: false })}</span> <b class="gaintxt">+${Learn.fmt(Q.gain.cents)}</b>`);
+    { const ps = el.querySelector ? el.querySelector('.passage') : null; if (ps && ps.scrollHeight > ps.clientHeight + 2) { const n = document.createElement('div'); n.className = 'top'; n.textContent = '▼ The story is longer than its box. Push the right stick down (keyboard: Page Down) to read the rest.'; ps.after(n); } }
     add('hint', (Q.shown ? '✕ continue' : '↑ ↓ choose   ✕ answer   (keyboard: 1-4)') + (Q.flagged ? '      Marked for a grown-up to check.' : '      ○ / K: something is wrong with this question'));
   }
+  // Right stick or Page Up / Page Down scrolls whatever is too long for its box: the story passage first, then the whole quiz panel, or the dialog.
+  function scrollText() {
+    const dy = (down('sdn') ? 1 : 0) - (down('sup') ? 1 : 0); if (!dy) return;
+    const els = mode === 'dialog' ? [$('dialog')] : [document.querySelector ? document.querySelector('#quiz .passage') : null, $('quiz')];
+    for (const el of els) if (el && (dy > 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0)) { el.scrollTop += dy * 16; return; }
+  }
   function stepQuiz() {
+    scrollText();
     if (Q.result) {
       if (hit('a')) {   // a stage with one result star is a hard one: a letter from Dad comes before the game goes on
         $('quiz').style.display = 'none'; mode = 'play'; const d = Q.done, hard = stageStars() === 1; Q = null;
@@ -483,11 +504,11 @@
   }
   let hudWalletKey = '';
   function hud() {
-    const done = L.goals.filter(gl => flags[gl.flag]).length, total = L.goals.length, goal = L.goals.find(gl => !flags[gl.flag]);
+    const done = L.goals.filter(gl => flags[gl.flag]).length, total = L.goals.length, goal = goalsOpen()[0];
     $('hearts').textContent = '♥'.repeat(Math.max(0, P.hearts)) + '♡'.repeat(Math.max(0, up('heart') - P.hearts)) + '   ' + L.title + '   ' + Learn.fmt(Learn.walletTotal());
     const wl = $('wallet'), wk = JSON.stringify(Learn.wallet()); if (wl && wk !== hudWalletKey) { hudWalletKey = wk; wl.innerHTML = Learn.moneyHtml(Learn.wallet(), { sm: true, one: true, total: false, empty: '' }); }
     const h2 = $('hearts2'); if (h2) h2.textContent = window.Coop && Coop.on() ? (Coop.p.out > 0 ? 'Player 2 resting' : 'P2 ' + '♥'.repeat(Math.max(0, Coop.p.hearts)) + '♡'.repeat(Math.max(0, up('heart') - Coop.p.hearts))) : '';
-    $('obj').textContent = goal ? goal.text : 'All done here. Find the way out.';
+    $('obj').textContent = goal ? goal.text : L.rounds && goalsDone() < L.goals.length ? 'This round is done. Take the way out and play the next chapter.' : 'All done here. Find the way out.';
     const tg = up('compass') ? missionTarget() : null, cp = $('compass');
     if (cp) {
       cp.style.display = tg ? 'block' : 'none';
@@ -502,7 +523,7 @@
   }
   // Compass arrow target: the nearest entity that finishes an open mission and can be used now; the exit once all are done.
   function missionTarget() {
-    const open = new Set(L.goals.filter(gl => !flags[gl.flag]).map(gl => gl.flag));
+    const open = new Set(goalsOpen().map(gl => gl.flag));
     let best = null, bd = Infinity;
     for (const e of ents) if (live(e) && e.flag && open.has(e.flag) && (!e.requires || flags[e.requires])) { const d = Math.hypot(e.x - P.x, e.y - P.y); if (d < bd) { bd = d; best = e; } }
     return best || (open.size ? null : ents.find(e => e.kind === 'exit' && live(e)) || null);
@@ -596,8 +617,9 @@
         if (!blocked(e.x, e.y + vy)) e.y += vy;
       } else if (e.kind === 'item' && !flags[e.flag] && (reach(P, e, d) || (window.Coop && Coop.active() && reach(Coop.p, e)))) { const by2 = reach(P, e, d) ? null : Coop.p, beat = setFlag(e.flag, by2, e.room); say([...linesOf(e), ...factLines(e), ...beat]); }   // player 2 picks up items too
       else if (e.kind === 'exit' && d < 10) {
-        const left = L.goals.filter(gl => !flags[gl.flag]);
-        if (left.length) { P.y += 6; say(['Not yet. ' + left[0].text]); }
+        const left = goalsOpen();
+        if (!left.length && L.rounds && goalsDone() < L.goals.length) { P.y += 6; Learn.saveProgress(L.id, flags, P.home); say(['This round of Trials is done and saved. Play the next chapter, then come back for the next Trials.'], openMenu); }
+        else if (left.length) { P.y += 6; say(['Not yet. ' + left[0].text]); }
         else {
           Learn.completeLevel(L.id);
           const outro = [...(story().outroPre || []), ...L.outro], rest = [...(story().after || []), ...letter('done')];
@@ -637,9 +659,16 @@
   // ---------- menus ----------
   let M = { sel: 0, view: 'main' };
   function openMenu() { mode = 'menu'; M = { sel: 0, view: 'main', notice: Learn.checkGrade() ? GRADE_NOTICE : '' }; $('hud').style.display = $('prog').style.display = 'none'; renderMenu(); }
+  // The menu line for the Archive Trials says how many of the rounds are done and whether a new one is waiting.
+  function trialsNote(l) {
+    if (!l.rounds || Learn.levelDone(l.id)) return '';
+    const fl = (Learn.progress(l.id) || { flags: {} }).flags, doneR = l.rounds.filter(r => r.every(c => fl[l.ents[c].flag])).length;
+    const prev = L; L = l; const open = roundsOpen(); L = prev;
+    return `  ·  ${doneR} of ${l.rounds.length} rounds done` + (open > doneR ? '  ·  next round ready' : '');
+  }
   const hasAssessment = () => window.QUESTIONS.some(q => q.war === 'assessment');
   // A level opens when the one before it is finished. The assessment chapter does not hold the others back until its questions exist.
-  const unlocked = i => i === 0 || Learn.levelDone(window.LEVELS[i - 1].id) || (window.LEVELS[i - 1].id === 'assessment' && !hasAssessment() && unlocked(i - 1));
+  const unlocked = i => { let j = i - 1; while (j > 0 && window.LEVELS[j].rounds) j--; return i === 0 || Learn.levelDone(window.LEVELS[j].id); };   // the Archive Trials (rounds) never hold a chapter back
   const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   function renderMenu() {
     const el = $('menu'); el.style.display = 'block'; el.scrollTop = 0;
@@ -689,7 +718,7 @@
     if (M.view === 'wview') return renderWView(el);
     if (M.view === 'dispatch') return renderDispatch(el);
     if (M.view === 'dadone') return renderDadOne(el);
-    const items = [...window.LEVELS.map((l, i) => ({ act: 'level', i, text: `${l.title}${l.year ? '  ·  ' + l.year : ''}${Learn.levelDone(l.id) ? '  ✓' : ''}`, locked: !unlocked(i) })),
+    const items = [...window.LEVELS.map((l, i) => ({ act: 'level', i, text: `${l.title}${l.year ? '  ·  ' + l.year : ''}${Learn.levelDone(l.id) ? '  ✓' : ''}${trialsNote(l)}`, locked: !unlocked(i) })),
       { act: 'report', text: 'Progress report' }, { act: 'journal', text: 'Field journal' }, { act: 'story', text: 'The story so far' }, { act: 'roll', text: 'Roll of Scouts' },
       { act: 'restore', text: 'Restore progress from a backup file' }, { act: 'voices', text: 'Voices: ' + (voiceOn() ? 'on' : 'off') }, { act: 'voiceSpeed', text: 'Voice speed: ' + voiceSpeed() + 'x' },
       ...(window.Coop ? [{ act: 'coop', text: 'Co-op (two controllers): ' + (coopOn() ? 'on' : 'off') }] : []),
