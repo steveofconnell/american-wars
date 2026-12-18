@@ -9,7 +9,7 @@ window.LEVELS.push({
     'T......................T...............T',
     'T..A.A.A...............T.....e.........T',
     'T......................T...............T',
-    'T..@.....a.............g........i......T',
+    'T..@.....a.$...........g........i......T',
     'T......................T...............T',
     'T....,,,,,,,,.....b....T...e...........T',
     'T......................T...............T',
@@ -34,6 +34,20 @@ window.LEVELS.push({
   ],
   outro: ['Training complete. You are ready for your first mission.'],
   ents: {
+    // Writing desk (js/writing.js, `write` in LEVEL_FORMAT.md): Captain Reed's dispatch desk. The orders are fictional.
+    $: { kind: 'npc', name: 'Clerk Finch', look: { coat: '#6a5a3a', trim: '#e8d9a8', hat: '#222222', pants: '#444444' },
+      lines: [{ who: 'Clerk Finch', text: 'This is the dispatch desk. Captain Reed leaves his orders here for the new recruits.' }, { who: 'Clerk Finch', text: 'Put the controller down and use the keyboard. Write in your field journal just what the order says.' }],
+      reward: [{ who: 'Clerk Finch', text: 'Filed. Come back for the next order whenever you like.' }],
+      write: { title: "Captain Reed's orders", steps: {
+        1: [
+          { id: 'reed_cook', title: "Captain Reed's order", text: 'Report to the cook.', from: { name: 'Captain Reed' } },
+          { id: 'reed_gate', title: "Captain Reed's order", text: 'Meet me at the gate.', from: { name: 'Captain Reed' } },
+          { id: 'reed_map', title: "Captain Reed's order", text: 'Bring the map case to the gate.', from: { name: 'Captain Reed' } },
+          { id: 'reed_beans', title: "Captain Reed's order", text: 'Count the sacks of beans.', from: { name: 'Captain Reed' } }],
+        2: [
+          { id: 'reed_cook_fill', title: "Captain Reed's order", text: 'Report to the {cook}.', bank: [['book', 'cook', 'look', 'hook']], from: { name: 'Captain Reed' } },
+          { id: 'reed_map_fill', title: "Captain Reed's order", text: 'Bring the map {case} to the gate.', bank: [['cake', 'cave', 'case', 'cage']], from: { name: 'Captain Reed' } },
+          { id: 'reed_march_fill', title: "Captain Reed's order", text: 'The scouts {marched} across the field.', bank: [['march', 'marched', 'marching', 'marches']], from: { name: 'Captain Reed' } }] } } },
     a: { kind: 'npc', name: 'Captain Reed', look: { coat: '#7a2f2f', trim: '#e8d9a8', hat: '#222' },
       lines: [{ who: 'Captain Reed', text: 'New recruit! A good scout is quick with numbers. Answer three and I will open the gate.' }],
       quiz: { subject: 'math', n: 3, title: 'Number drill' }, flag: 'drill',

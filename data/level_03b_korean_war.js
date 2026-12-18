@@ -26,7 +26,7 @@ window.LEVELS.push({
     'T~~~~.................RssissssssssssssssssssRwwwwwwwwwwwwwwwwwwwwRwT',
     'T~~~~=================1sssssssdsssssssssssssRw,,,,,,,,,,,,,,,,,,wRwT',
     'T~~~~.@...............R=====================2w,,,,,,,,,,,,,,,,,,wwwT',
-    'T~~~~...........b.....R.....................RwwjwwwWwwwgwwww,,wwtwwT',
+    'T~~~~....$......b.....R.....................RwwjwwwWwwwgwwww,,wwtwwT',
     'T~~~~..S......CC,,,C..R.R...HHHHH...........Rwwwwwwwwwwwwwww,,wwwwwT',
     'T__C_..S.e....,,,,,C..R.....HHHHH...HHHHH...RwRRwwwrwwwwTwww,,wwRRwT',
     'TC___..S......,,,k,,..R..T..HHHHH...HHHHH...RwRwwwwwwwwwwwuw,,wwwwwT',
@@ -81,6 +81,17 @@ window.LEVELS.push({
     { who: 'Keeper Vale', text: 'Rest well, Pathfinder. The next page is the Cold War.' },
   ],
   ents: {
+    // Writing desk (js/writing.js). Courier Tate is a made-up courier; Keeper Vale's dispatch asks the questions; the cards are research facts.
+    $: { kind: 'npc', name: 'Courier Tate', look: { coat: '#5a5a40', trim: '#d9c28a', hat: '#3a3a28', pants: '#4a4a38', skin: '#d9a87c' },
+      lines: [{ who: 'Courier Tate', text: 'A dispatch came through the Compass for you, scout. Answer it on the keyboard.' }],
+      reward: [{ who: 'Keeper Vale', text: 'Received, scout. Your words go into the Book of Record.' }],
+      write: { title: 'A dispatch from the Archive', steps: {
+        4: { id: 'tate_line', title: 'One line for the Archive', from: { name: 'Keeper Vale' }, prompt: 'Write one line for the Archive. Where did letters for soldiers in Korea go first?', words: ['Yokohama'], names: ['Yokohama', 'Japan'],
+          cards: [{ id: 'kw_066', src: 'https://koreanwarlegacy.org/interviews/paul-newman/', text: 'An Army Post Office in Yokohama, Japan, was the central hub for letters going to and from soldiers in Korea.' }] },
+        7: { id: 'tate_answers', title: 'Keeper Vale asks two questions', from: { name: 'Keeper Vale' }, dispatch: 'Scout, two questions for the Archive. How did letters reach soldiers in Korea? What did a soldier write on an envelope instead of a stamp?',
+          questions: [{ q: 'How did letters reach soldiers in Korea?', anyOf: ['Yokohama', 'Army Post Office', 'post office', 'Japan'] }, { q: 'What did a soldier write on an envelope instead of a stamp?', anyOf: ['Free'] }], names: ['Yokohama', 'Japan', 'Army Post Office'],
+          cards: [{ id: 'kw_066', src: 'https://koreanwarlegacy.org/interviews/paul-newman/', text: 'An Army Post Office in Yokohama, Japan, was the central hub for letters going to and from soldiers in Korea.' },
+            { id: 'kw_065', src: 'https://militaryphs.org/exhibits/korea/frame1/text.html', text: 'Soldiers in the combat zone did not need stamps. Under a law passed on July 12, 1950, they wrote the word "Free" in the upper right corner of the envelope.' }] } } } },
     // ---------- Pusan, August 1950 ----------
     k: { kind: 'item', flag: 'sack', ground: ',',
       lines: ['You picked up a canvas sack full of letters. Take it to Corporal Ellis by the warehouse.'],

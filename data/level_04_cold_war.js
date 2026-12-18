@@ -25,7 +25,7 @@ window.LEVELS.push({
     'T.............F..PPPPPPPPPPPPP.T.g.....z.....MMMMMMMfMMMMMMMCM.T',
     'T....h......C.F..PPPPPPPPPPPPP.T........SS...MMMMMMMMMMMMMMMMM.T',
     'T...........C.F................T.....S.......MMCCMMMMMMMMMMMMM.T',
-    'T........e....F....c.....j.....T.........z...MMMMMMMMMMMMMMMMM.T',
+    'T........e....F....c.$...j.....T.........z...MMMMMMMMMMMMMMMMM.T',
     'T....l........F..PPPPPPPPPPPPP.T.T...........MMMMMMMMMMMMMMMMM.T',
     'T.............F..PPPPPPPPPPPPP.T.....T....T....................T',
     'T.............F................T..T.....T......................T',
@@ -77,6 +77,17 @@ window.LEVELS.push({
     { who: 'Keeper Vale', text: 'Rest well, Signal Officer. The next page is the Vietnam War.' },
   ],
   ents: {
+    // Writing desk (js/writing.js). Airlift Clerk Weber is a made-up clerk. The letter goes to a real person, Lieutenant Halvorsen, and he never replies in the game.
+    $: { kind: 'npc', name: 'Airlift Clerk Weber', look: { coat: '#6a6a58', trim: '#e8e0d0', hat: '#3a3a30', pants: '#4a4a40', skin: '#e0b48c' },
+      lines: [{ who: 'Airlift Clerk Weber', text: 'This is the mail desk at the airfield. Use the keyboard.' }],
+      reward: [{ who: 'Airlift Clerk Weber', text: 'Thank you, scout. It goes out with the next plane.' }],
+      write: { title: 'The airfield mail desk', steps: {
+        4: { id: 'weber_line', title: 'One line for the airfield board', prompt: 'Write one line for the airfield board. What did Lieutenant Halvorsen drop for the children of Berlin?', words: ['candy'], names: ['Halvorsen', 'Berlin'],
+          cards: [{ id: 'cw_046', src: 'https://georgewbush-whitehouse.archives.gov/kids/timeline/candy.html', text: 'Lieutenant Gail Halvorsen was an airlift pilot who dropped candy and gum tied to handkerchief parachutes for the children of Berlin.' }] },
+        6: { id: 'halvorsen_letter', title: 'Letter to Lieutenant Halvorsen', prompt: 'Write a thank-you letter to Lieutenant Gail Halvorsen, the pilot who dropped candy for the children of Berlin. Use the cards.', to: 'Halvorsen', toReal: true,
+          anyOf: ['candy', 'parachute', 'parachutes', 'Berlin', 'children', 'airport'], names: ['Halvorsen', 'Berlin'],
+          cards: [{ id: 'cw_046', src: 'https://georgewbush-whitehouse.archives.gov/kids/timeline/candy.html', text: 'Lieutenant Gail Halvorsen was an airlift pilot who dropped candy and gum tied to handkerchief parachutes for the children of Berlin.' },
+            { id: 'cw_059', src: 'https://georgewbush-whitehouse.archives.gov/kids/timeline/candy.html', text: 'Children in Berlin gathered at the edge of the airport to watch the planes land.' }] } } } },
     // ---------- Tempelhof Airport, West Berlin, 1948 ----------
     a: { kind: 'npc', name: 'Sergeant Mills', look: { coat: '#5b6b3a', trim: '#d8cfa8', hat: '#4a5830', pants: '#5b6b3a', skin: '#c99874' },
       lines: [

@@ -88,6 +88,9 @@
   let hardAt = -1e9;
   function letter(kind) {
     if (kind === 'hard') { if (Date.now() - hardAt < 180000) return []; hardAt = Date.now(); }   // at most one every three minutes
+    // A note from Dad on something he wrote (parent screen, His writing) comes once, in place of the usual letter, with the piece quoted.
+    const wn = kind === 'return' || kind === 'start' ? Learn.takeWritingNote() : null;
+    if (wn) return [{ who: 'A letter from Dad', text: wn.text, letter: true }, ...(wn.about ? [{ who: 'About your writing', text: wn.about }] : [])];
     const lt = Learn.pickLetter(kind, (SD().letters || {})[kind]);
     return lt ? [{ who: 'A letter from Dad', text: lt.text, letter: true }] : [];   // text unfilled: Dad's recording is found by these words
   }
@@ -276,6 +279,21 @@
   }
   function stepTask() { if (TK) window.Tasks.step(TK); }
 
+  // ---------- writing stations: he types on the keyboard (screen, checks and level rule in js/writing.js) ----------
+  // Writing never calls Learn.record, so the skill ratings stay as they are. Leaving with the controller's circle or Esc keeps the draft.
+  // opts.preview (?level=N&write=<letter>&step=S) shows a station at once and saves nothing.
+  let WR = null;
+  function startWrite(e, done, opts) {
+    const o = opts || {}; stopVoice();
+    const ctx = { el: $('quiz'), hit, end: r => {
+      WR = null; $('quiz').style.display = 'none'; mode = 'play';
+      if (o.preview || !r || !r.sent) return;
+      const lt = r.helped ? letter('hard') : []; if (lt.length) say(lt, done); else done();
+    } };
+    WR = window.Writing.start({ write: e.write, who: e.name, war: L.id }, ctx, o); mode = 'write';
+  }
+  function stepWrite() { if (WR) window.Writing.step(WR); }
+
   // ---------- play ----------
   function factLines(e) {
     if (!e.fact) return [];
@@ -288,7 +306,8 @@
     if (e.flag && flags[e.flag]) return say(e.after || e.lines);
     const finish = () => { const beat = e.flag ? setFlag(e.flag) : []; const lines = [...(e.reward || []), ...factLines(e), ...beat]; if (lines.length) say(lines); };
     if (e.quiz && e.quiz.assess && !hasAssessment()) return say([{ who: e.name, text: 'My questions are still being written. Come back soon.' }]);
-    say(e.lines, () => e.quiz ? startQuiz(e.quiz, finish) : e.task && window.Tasks ? startTask(e, finish) : finish());
+    if (e.write && window.Writing && !window.Writing.stepFor(e.write, Learn.writeLevel())) return say(e.write.locked || [{ who: e.name, text: 'I have nothing for you yet. Try the other writing desks first, then come back.' }]);
+    say(e.lines, () => e.quiz ? startQuiz(e.quiz, finish) : e.task && window.Tasks ? startTask(e, finish) : e.write && window.Writing ? startWrite(e, finish) : finish());
   }
   function hurt(fromX, fromY, by) {
     if (P.inv > 0) return;
@@ -421,7 +440,7 @@
       const areaRows = list => list.filter(a => a.n).map(a => `<tr><td>${esc(a.name)}</td><td>${esc(a.ga)}</td><td>${a.recentC} of last ${a.recentN}</td><td>${a.c} of ${a.n}</td><td>${a.act || ''}</td><td>${a.rating ? stars(a.rating) + ' ' : ''}${a.label}</td></tr>`).join('');
       const areaTable = list => ['math', 'ela'].map(sub => { const r = areaRows(list.filter(a => a.subject === sub)); return r ? `<h2>${sub === 'math' ? 'Math' : 'Reading and language'}</h2><table><tr><th>Skill area</th><th>Georgia domain</th><th>Recent</th><th>All</th><th>of which hands-on</th><th>Rating</th></tr>${r}</table>` : ''; }).join('');
       const assess = Learn.areaReport(true);
-      el.innerHTML = '<h1>Progress</h1><div class="sub">↑ ↓ scroll · ▢ save report file · ✕ back</div>' + gradeBadge(true) +
+      el.innerHTML = '<h1>Progress</h1><div class="sub">↑ ↓ scroll · ▢ save report file · ✕ back</div>' + gradeBadge(true) + (window.Writing ? window.Writing.reportHtml() : '') +
         (rows.length ? (assess.some(a => a.n) ? '<h2>Assessment chapter only</h2>' + areaTable(assess) + '<h2>All play so far</h2>' : '') + areaTable(Learn.areaReport()) +
           '<h2>By standard (weakest first)</h2><table><tr><th>Skill</th><th>Correct</th><th>Level</th><th></th></tr>' + rows.map(r =>
           `<tr><td>${esc(r.skill.replace(/_/g, ' '))}</td><td>${r.correct} of ${r.attempts}</td><td>${r.level}</td><td>${r.needsReview ? 'practicing' : 'strong'}</td></tr>`).join('') + '</table>' +
@@ -453,6 +472,8 @@
     }
     if (M.view === 'parent') return renderParent(el);
     if (M.view === 'letter') return renderLetter(el);
+    if (M.view === 'wlist') return renderWList(el);
+    if (M.view === 'wview') return renderWView(el);
     if (M.view === 'dispatch') return renderDispatch(el);
     if (M.view === 'dadone') return renderDadOne(el);
     const items = [...window.LEVELS.map((l, i) => ({ act: 'level', i, text: `${l.title}${l.year ? '  ·  ' + l.year : ''}${Learn.levelDone(l.id) ? '  ✓' : ''}`, locked: !unlocked(i) })),
@@ -460,7 +481,7 @@
       { act: 'restore', text: 'Restore progress from a backup file' }, { act: 'voices', text: 'Voices: ' + (voiceOn() ? 'on' : 'off') }, { act: 'voiceSpeed', text: 'Voice speed: ' + voiceSpeed() + 'x' },
       benchOpen() ? { act: 'workbench', text: `Workbench  ·  ${Learn.stars().have} ★ to spend` } : { act: 'workbench', text: 'Workbench (closed during the Archive Trials)', locked: true }];
     M.n = items.length; M.items = items;
-    el.innerHTML = '<h1>American Wars</h1>' + gradeBadge(false) + (M.notice ? `<div class="wbmsg">${esc(M.notice)}</div>` : '') +
+    el.innerHTML = '<h1>American Wars</h1>' + gradeBadge(false) + (window.Writing ? window.Writing.menuLine() : '') + (M.notice ? `<div class="wbmsg">${esc(M.notice)}</div>` : '') +
       '<div class="sub">↑ ↓ choose · ✕ select · ▢ action · OPTIONS menu · F fullscreen</div>' +
       items.map((it, i) => `<div class="item${i === M.sel ? ' sel' : ''}${it.locked ? ' locked' : ''}">${it.locked ? '🔒 ' : ''}${esc(it.text)}</div>`).join('');
     const cur = el.querySelectorAll ? el.querySelectorAll('.item')[M.sel] : null; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
@@ -501,6 +522,8 @@
     if (M.view === 'parent') return stepParent();
     if (M.view === 'dispatch') return stepDispatch();
     if (M.view === 'dadone') return stepDadOne();
+    if (M.view === 'wlist') return stepWList();
+    if (M.view === 'wview') { if (hit('b') || hit('start')) closeWView(); return; }   // the note is typed; ○ goes back
     if (M.view === 'letter') { if (hit('b') || hit('start')) closeLetter(); return; }   // the letter editor is typed and clicked; ○ cancels
     if (M.view !== 'main') {
       const el = $('menu');
@@ -532,11 +555,12 @@
   // Sets or changes the codename and holds a parent's own letters. Everything here lives only in the save.
   const WHEN = { any: 'Any time', start: 'Start of a chapter', return: 'Coming back to the game', hard: 'After a hard stage', done: 'Level finished' };
   function openParent() { stopVoice(); $('dialog').style.display = 'none'; $('hud').style.display = $('prog').style.display = 'none'; mode = 'menu'; M = { sel: 0, view: 'parent', psel: 0 }; renderMenu(); }
-  const parentItems = () => [{ act: 'code' }, { act: 'dispatch' }, { act: 'new' }, ...Learn.notes().map((n, i) => ({ act: 'edit', i })), { act: 'leave' }];
+  const parentItems = () => [{ act: 'code' }, { act: 'dispatch' }, ...(window.Writing ? [{ act: 'writing' }] : []), { act: 'new' }, ...Learn.notes().map((n, i) => ({ act: 'edit', i })).filter(it => Learn.notes()[it.i].when !== 'writing'), { act: 'leave' }];   // notes on his writing are edited under His writing
   function renderParent(el) {
     const its = parentItems(), full = Learn.codeFull(), L0 = SD().letters || {}, rk = dadRank();
     const text = it => it.act === 'code' ? `Codename: <b>${full ? esc(full) : 'not chosen yet'}</b>   (✕ choose ${full ? 'a new one' : 'it now'})`
       : it.act === 'dispatch' ? `🎙 Dad's Dispatch: record your voice for the letters   <span class="when">${rk.done} of ${rk.total} recorded · ${esc(rk.name)}</span>`
+      : it.act === 'writing' ? `✎ His writing: read what he typed and send him a note from Dad   <span class="when">${Learn.writing().length} pieces · writing level ${Learn.writeLevel()} of 8</span>`
       : it.act === 'new' ? '✎ Write a new letter' : it.act === 'leave' ? 'Leave the parent screen'
       : (n => `<span class="when">${esc(WHEN[n.when] || WHEN.any)}</span> ${esc(n.text.length > 90 ? n.text.slice(0, 90) + '…' : n.text)}`)(Learn.notes()[it.i]);
     el.innerHTML = '<h1>Parent screen</h1><div class="sub">For grown-ups. ↑ ↓ choose · ✕ select · ○ leave. The codename and your letters are kept only in this browser\'s save and in backup files. Recordings made in Dad\'s Dispatch play only in this browser until their files are added to the game. Your letters are shown in place of the built-in ones. Type {name} in a letter to put in the codename.</div>' +
@@ -559,6 +583,7 @@
       const it = parentItems()[M.psel]; if (!it) return;
       if (it.act === 'dispatch') openDispatch();
       else if (it.act === 'code') { const back = () => { mode = 'menu'; M.view = 'parent'; $('hud').style.display = $('prog').style.display = 'none'; renderMenu(); }; namingCeremony(back, back, { quick: true }); }
+      else if (it.act === 'writing') { M = { view: 'wlist', wsel: 0 }; renderMenu(); }
       else if (it.act === 'new') { M.view = 'letter'; M.edit = null; renderMenu(); }
       else if (it.act === 'edit') { M.view = 'letter'; M.edit = it.i; renderMenu(); }
       else { M = { sel: 0, view: 'main' }; renderMenu(); }
@@ -597,6 +622,39 @@
     if (ta.focus) setTimeout(() => ta.focus(), 0);
   }
   function closeLetter() { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); M.view = 'parent'; M.edit = null; M.psel = Math.min(M.psel, parentItems().length - 1); renderMenu(); }
+
+  // ---------- parent screen: His writing (the list and a note from Dad on one piece; text from js/writing.js) ----------
+  // Dad's note is kept with the other parent letters (when: 'writing') and shown to him once as a letter, with the piece quoted.
+  const backToParent = () => { M = { sel: 0, view: 'parent', psel: 2 }; renderMenu(); };
+  function renderWList(el) {
+    const rows = window.Writing.listRows(); M.wsel = Math.min(M.wsel, rows.length - 1);
+    el.innerHTML = window.Writing.listHtml(M.wsel);
+    const cur = el.querySelectorAll ? el.querySelectorAll('.item')[M.wsel] : null; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
+  }
+  function stepWList() {
+    const rows = window.Writing.listRows(), n = rows.length, r = rows[M.wsel] || {};
+    if (hit('up')) { M.wsel = (M.wsel + n - 1) % n; renderMenu(); }
+    if (hit('down')) { M.wsel = (M.wsel + 1) % n; renderMenu(); }
+    if (r.act === 'level' && (hit('left') || hit('right'))) { Learn.setWriteLevel(Learn.writeLevel() + (hit('right') ? 1 : -1)); renderMenu(); }
+    if (hit('b') || hit('start')) return backToParent();
+    if (hit('a')) {
+      if (r.act === 'back') backToParent();
+      else if (r.act === 'spell') { Learn.setSetting('writeSpell', !Learn.setting('writeSpell', false)); renderMenu(); }
+      else if (r.act === 'piece') { M = { view: 'wview', wid: r.p.id, wsel: M.wsel }; renderMenu(); }
+    }
+  }
+  function renderWView(el) {
+    const p = Learn.writing().find(x => x.id === M.wid), n = p ? Learn.writingNote(p.id) : null; if (!p) return closeWView();
+    el.innerHTML = window.Writing.pieceHtml(p) + '<h2>A note from Dad</h2><div class="sub">He sees it as a letter from Dad the next time he starts or comes back to a chapter, with this piece quoted under it. Ctrl + Enter saves, Esc goes back (or ○ on the controller). Saving an empty note removes it.</div>' +
+      '<textarea id="wnote" rows="5"></textarea><div class="lrow" id="wnbtns"><button id="wnsave">Save the note</button> <button id="wnback">Back</button> <button id="wndel">Delete this piece</button></div>';
+    const ta = $('wnote'); ta.value = n ? n.text : '';
+    const save = () => { Learn.saveWritingNote(p.id, ta.value); closeWView(); };
+    $('wnsave').onclick = save; $('wnback').onclick = closeWView;
+    $('wndel').onclick = () => { if (M.sure) { Learn.deleteWriting(p.id); closeWView(); } else { M.sure = true; $('wndel').textContent = 'Click again to delete this piece'; } };
+    ta.onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); } else if (e.key === 'Escape') { e.preventDefault(); closeWView(); } };
+    if (ta.focus) setTimeout(() => ta.focus(), 0);
+  }
+  function closeWView() { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); M = { view: 'wlist', wsel: Math.min(M.wsel || 0, window.Writing.listRows().length - 1) }; renderMenu(); }
 
   // ---------- Dad's Dispatch: record Dad's voice for each letter (parent screen; ?view=dispatch opens it directly) ----------
   // Works on any computer with a microphone, with no codename or game progress, and writes nothing to the game save.
@@ -922,7 +980,7 @@
   function loop() {
     frame++; pollPad();
     if (hit('parent') && (mode === 'play' || mode === 'menu' || mode === 'dialog')) openParent();
-    else if (mode === 'play') stepPlay(); else if (mode === 'dialog') stepDialog(); else if (mode === 'quiz') stepQuiz(); else if (mode === 'task') stepTask(); else if (mode === 'name') stepName(); else stepMenu();
+    else if (mode === 'play') stepPlay(); else if (mode === 'dialog') stepDialog(); else if (mode === 'quiz') stepQuiz(); else if (mode === 'task') stepTask(); else if (mode === 'write') stepWrite(); else if (mode === 'name') stepName(); else stepMenu();
     draw();
     for (const k in pressed) delete pressed[k];
     requestAnimationFrame(loop);
@@ -935,6 +993,9 @@
   // ?level=N&task=<entity letter>&round=R&demo=hit|under|over shows a hands-on board at once (for screenshots); it records nothing.
   { const sp = new URLSearchParams(location.search), tk = sp.get('task'), te = tk && L && window.Tasks ? ents.find(x => x.id === tk && x.task) : null;
     if (te) { dq = []; dDone = null; $('dialog').style.display = 'none'; startTask(te, () => {}, { preview: true, round: +(sp.get('round') || 0), demo: sp.get('demo') }); } }
+  // ?level=N&write=<entity letter>&step=S shows a writing station at once (for screenshots); it saves nothing.
+  { const sp = new URLSearchParams(location.search), wl = sp.get('write'), we = wl && L && window.Writing ? ents.find(x => x.id === wl && x.write) : null;
+    if (we) { dq = []; dDone = null; $('dialog').style.display = 'none'; startWrite(we, () => {}, { preview: true, step: +(sp.get('step') || 0) || undefined }); } }
   if (jump === null && view === 'codename' && SD().codenames) { const bt = new URLSearchParams(location.search).get('beat'); namingCeremony(openMenu, openMenu, bt !== null ? { preview: true, beat: +bt } : {}); }   // ?view=codename shows the rite; &beat=N previews beat N without saving
   loop();
 })();

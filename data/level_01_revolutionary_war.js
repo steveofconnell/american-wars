@@ -55,7 +55,7 @@
       'TsssssssEsssSssssS,,,,S,,ssssssssTT...............==JJJJJJJJJJJJJJJT',
       'Tssssssssss###sssS,,,,S,,ssHHHsssTT.T..HHH...T.V..==YMJMMMMMJMMMMJMT',
       'Tssssssssss###sssS,,z,S,,ssHHHsssTT.K..HHH........==YMMMMJMMMMMJMMMT',
-      'TsssssssssssSssssS,,,,t,,sWssssxsTT.............====YJMMMMMMMMMMMMJT',
+      'TsssssssssssSssssS,,,,t,,sWssssxsTT...........$.====YJMMMMMMMMMMMMJT',
       'TsssssssssssSssDsS,,,,t,,ssssssssTT..T....n.....==...~~MJMMJMMMM~~MT',
       'TsssssssssssSssssS,,,,S,,sAssAsssTT...........T.==MMM~~MMMMMMMJM~~MT',
       'TssHHHsssss###sssS,,,,S,,ssLsssssTT...A..A..T...==MMM~~.........~~MT',
@@ -63,7 +63,7 @@
       'TsssssssssssS,,,,,,,,,============N===============MMM~~...R.....~~MT',
       'TsssssssssssS,,u,,,,,,============N===============MMM~~..R..R.A.~~MT',
       'TsHHHssHHHssS,,,,,,,,,sssZsssssssTT...............MMM~~.A.......~~MT',
-      'TsHHHssHHHsss,,,,,u,,,sssAssAssssTT.....k.........JMM~~....i.R..~~MT',
+      'TsHHHssHHHsss,,,,,u,,,sssAssAssssTT...%.k.........JMM~~....i.R..~~MT',
       'Tsssssssssyss,u,,,,,,,sssssssssCsTT.T....U..T.....MMM~~..R......~~JT',
       'TsssssCsssCsS,,,,,,,,,ssQssssssssTT...............MMJ~~...l.A.l.~~MT',
       'T~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TT..j.........T..MMM~~.FFFF....~~MT',
@@ -101,6 +101,25 @@
       { who: 'Keeper Vale', text: 'Rest now, Scout. The next fading page is the Civil War, 1861 to 1865.' },
     ],
     ents: {
+    // Writing desks (js/writing.js). Keeper Odell holds a loose page with Colonel McIntosh's documented answer (rw77); Clerk Ames takes the scout's report.
+    $: { kind: 'npc', name: 'Keeper Odell', look: { coat: '#4a3b2c', trim: '#d9c28a', hat: '#2a2320', pants: '#5a4a3a', skin: '#e0b48c' },
+      lines: [{ who: 'Keeper Odell', text: 'A page of the Book of Record has come loose. Copy its line into your field journal, just as it is written.' }],
+      reward: [{ who: 'Keeper Odell', text: 'Copied. The page goes back into the Book.' }],
+      write: { title: 'A page from the Book of Record', steps: {
+        1: { id: 'mcintosh_copy', title: 'Fort Morris', text: 'Come and take it.',
+          real: { fact: 'rw77', by: 'Colonel John McIntosh', place: 'Fort Morris near Sunbury, Georgia', src: 'https://georgiahistory.com/ghmi_marker_updated/sunbury-and-fort-morris/', title: 'Sunbury and Fort Morris historical marker (Georgia Historical Society)' } },
+        2: { id: 'mcintosh_fill', title: 'Fort Morris', text: 'Come and {take} it.', bank: [['take', 'make', 'tape', 'keep']],
+          real: { fact: 'rw77', by: 'Colonel John McIntosh', place: 'Fort Morris near Sunbury, Georgia', src: 'https://georgiahistory.com/ghmi_marker_updated/sunbury-and-fort-morris/', title: 'Sunbury and Fort Morris historical marker (Georgia Historical Society)' } } } } },
+    '%': { kind: 'npc', name: 'Clerk Ames', requires: 'sketch', look: { coat: '#5a4632', trim: '#d9c28a', hat: '#3a2f25', pants: '#6a5a40', skin: '#d9a87c' },
+      locked: [{ who: 'Clerk Ames', text: 'Bring me what you saw at the camp first. Then we can write the report.' }],
+      lines: [{ who: 'Clerk Ames', text: 'Before the sketch goes to Elijah Clarke, it needs a report with it. Use the keyboard.' }],
+      reward: [{ who: 'Clerk Ames', text: 'Good. The report goes in with the sketch.' }],
+      write: { title: 'The scout report', steps: {
+        4: { id: 'kettle_line', title: 'One line for the camp book', prompt: 'Write one line for the camp book. Where did the Loyalists camp?', words: ['hill'], names: ['Kettle Creek', 'Loyalists'],
+          cards: [{ id: 'rw79', src: 'https://www.georgiaencyclopedia.org/articles/history-archaeology/battle-of-kettle-creek/', text: 'At Kettle Creek the Loyalists camped on a rocky hill inside a bend of the creek.' }] },
+        5: { id: 'kettle_report', title: 'Scout report for Elijah Clarke', prompt: 'Write the report that goes with your sketch. Say who was camped there, what the camp was like, where it was and when.', dateline: 'Kettle Creek, Wilkes County, Georgia. The year is 1779.',
+          who: ['Loyalists', 'Loyalist'], what: ['camped', 'camp', 'sat', 'stood', 'had', 'kept', 'tents', 'guards'], where: ['Kettle Creek', 'hill', 'creek', 'bend', 'Wilkes County', 'Georgia'], names: ['Kettle Creek', 'Loyalists', 'Georgia', 'Wilkes County'],
+          cards: [{ id: 'rw79', src: 'https://www.georgiaencyclopedia.org/articles/history-archaeology/battle-of-kettle-creek/', text: 'At Kettle Creek the Loyalists camped on a rocky hill inside a bend of the creek.' }] } } } },
       // ---------------- Battle Road, Massachusetts, April 18-19, 1775 ----------------
       a: { kind: 'npc', name: 'Tavern Keeper', look: { coat: '#5d6b3a', trim: '#e8e2d0', hat: '#e8e2d0', pants: '#4a3b2c', skin: '#e6bf9c' },
         lines: [

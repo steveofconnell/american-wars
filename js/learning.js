@@ -5,7 +5,8 @@
   // everything already stored, so updating the game files does not lose progress or the answer log.
   const KEY = 'studygame_save_v1';
   const fresh = () => ({ v: 2, tick: 0, skills: {}, recent: [], levels: {}, journal: [], log: [], progress: {}, flagged: [], recentAreas: [], notes: [], settings: {},
-    stars: { earned: 0, spent: 0 }, upgrades: {}, badges: {}, codename: null, parentNotes: [], letterCount: {}, grade4: null });
+    stars: { earned: 0, spent: 0 }, upgrades: {}, badges: {}, codename: null, parentNotes: [], letterCount: {}, grade4: null,
+    writing: [], writeLevel: 1, writeLevelSince: 0, writeDrafts: {} });
   const migrate = s => {
     const f = fresh(); for (const k in f) if (s[k] == null) s[k] = f[k];
     for (const k of ['stars', 'upgrades', 'badges', 'letterCount']) if (typeof s[k] !== 'object' || Array.isArray(s[k])) s[k] = f[k];   // older saves start with no stars
@@ -13,6 +14,11 @@
     if (!Array.isArray(s.parentNotes)) s.parentNotes = [];
     s.parentNotes = s.parentNotes.filter(n => n && typeof n.text === 'string');
     const c = s.codename; if (!c || typeof c !== 'object' || ![c.adj, c.animal, c.action].every(x => typeof x === 'string' && x)) s.codename = null;
+    // Writing challenges (js/writing.js), added later: pieces he typed, the writing level 1 to 8, drafts kept when he leaves. Nothing here is in the answer log.
+    if (!Array.isArray(s.writing)) s.writing = [];
+    s.writing = s.writing.filter(w => w && typeof w.sent === 'string' && w.step >= 1 && w.step <= 8);
+    s.writeLevel = Math.max(1, Math.min(8, s.writeLevel | 0 || 1)); if (typeof s.writeLevelSince !== 'number') s.writeLevelSince = 0;
+    if (!s.writeDrafts || typeof s.writeDrafts !== 'object' || Array.isArray(s.writeDrafts)) s.writeDrafts = {};
     if (typeof s.grade4 !== 'number') s.grade4 = null;   // time Grade 4 was reached; older saves have none and are judged from their ratings
     s.v = 2; return s;
   };
@@ -285,13 +291,13 @@
     // Writes the whole save (progress, ratings, answer log, journal, flagged questions) to a file in the download folder.
     // The same file is the report for review outside the game and the backup that restore() reads.
     download() {
-      const blob = new Blob([JSON.stringify({ exported: new Date().toISOString(), areas: Learn.areaReport().map(a => ({ id: a.id, name: a.name, ga: a.ga, star: a.star, answered: a.n, correct: a.c, recent: `${a.recentC}/${a.recentN}`, rating: a.label })), ...S }, null, 1)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ exported: new Date().toISOString(), writingSummary: Learn.writingReport(), areas: Learn.areaReport().map(a => ({ id: a.id, name: a.name, ga: a.ga, star: a.star, answered: a.n, correct: a.c, recent: `${a.recentC}/${a.recentN}`, rating: a.label })), ...S }, null, 1)], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `studygame_report_${new Date().toISOString().slice(0, 10)}.json`; a.click();
     },
     restore(text) {
       let d; try { d = JSON.parse(text); } catch (e) { return false; }
       if (!d || typeof d.skills !== 'object' || !Array.isArray(d.log)) return false;
-      delete d.exported; delete d.areas;
+      delete d.exported; delete d.areas; delete d.writingSummary;
       S = migrate(d); save(); return true;
     },
     // ---- stars, upgrades and badges (S.stars, S.upgrades, S.badges) ----
@@ -345,6 +351,47 @@
     },
     // The per-standard level (1 to 3) the game keeps for a standard; hands-on stages (js/tasks.js) size their numbers by it.
     skillLevel(code) { return (S.skills[code] && S.skills[code].lvl) || 1; },
+    // ---- writing challenges (S.writing, S.writeLevel, S.writeDrafts); js/writing.js builds the pieces ----
+    // Writing never calls record(), so it never enters S.log and the skill-area ratings, badges and grade badge do not move.
+    // A piece passes when every game check was met by the time it was sent (within three Checks). Three passed pieces at the
+    // current level, written at that level's own step and at least two of them passed at the first Check, open the next level.
+    // The level never goes down by itself; a parent can set it.
+    writing() { return S.writing; },
+    writeLevel() { return Math.max(1, Math.min(8, S.writeLevel | 0 || 1)); },
+    setWriteLevel(n) { S.writeLevel = Math.max(1, Math.min(8, n | 0)); S.writeLevelSince = Date.now(); save(); },
+    writeAtLevel() { const lv = Learn.writeLevel(); return S.writing.filter(x => x.t >= S.writeLevelSince && x.level === lv && x.step === lv); },
+    // Two pieces in a row at this level that were not passed: the next piece is a shorter one.
+    writeEasy() { const r = Learn.writeAtLevel().slice(-2); return r.length === 2 && r.every(x => !x.passed); },
+    addWriting(p) {
+      const before = Learn.writeLevel(), t = Date.now(), cut = x => String(x == null ? '' : x).slice(0, 1500);
+      const piece = { ...p, id: 'w' + t.toString(36) + S.writing.length, t, session: SESSION, level: before, first: cut(p.first), sent: cut(p.sent) };
+      S.writing.push(piece); if (S.writing.length > 500) S.writing.shift();
+      const here = Learn.writeAtLevel(), up = before < 8 && here.filter(x => x.passed).length >= 3 && here.filter(x => x.passed && x.firstPass).length >= 2;
+      if (up) { S.writeLevel = before + 1; S.writeLevelSince = t + 1; }
+      if (S.writeDrafts && p.draftKey) delete S.writeDrafts[p.draftKey];
+      save(); return { piece, before, after: Learn.writeLevel(), up, passed: here.filter(x => x.passed).length, first: here.filter(x => x.passed && x.firstPass).length };
+    },
+    deleteWriting(id) { const i = S.writing.findIndex(x => x.id === id); if (i < 0) return; S.writing.splice(i, 1); S.parentNotes = S.parentNotes.filter(n => !(n.piece === id && !(n.shown | 0))); save(); },
+    writeDraft(key) { return S.writeDrafts[key] || null; },
+    setWriteDraft(key, v) { if (v) S.writeDrafts[key] = v; else delete S.writeDrafts[key]; save(); },
+    // Dad's note on a piece is kept with the other parent letters (when: 'writing', piece: <id>). It is shown once, as a letter,
+    // at the next start or return moment; Dad's Dispatch lists it with the other letters so it can be recorded.
+    writingNote(id) { return S.parentNotes.find(n => n.when === 'writing' && n.piece === id) || null; },
+    saveWritingNote(id, text) {
+      text = String(text || '').trim(); const n = Learn.writingNote(id);
+      if (!text) { if (n) S.parentNotes.splice(S.parentNotes.indexOf(n), 1); save(); return; }
+      if (n) { if (n.text !== text) { n.text = text; n.shown = 0; } } else S.parentNotes.push({ text, when: 'writing', piece: id, shown: 0, t: Date.now() });
+      save();
+    },
+    takeWritingNote() {
+      const n = S.parentNotes.find(x => x.when === 'writing' && !(x.shown | 0) && x.text.trim()); if (!n) return null;
+      const p = S.writing.find(x => x.id === n.piece); n.shown = 1; save();
+      return { text: n.text, about: p ? `${p.title}: "${p.sent.replace(/\s+/g, ' ')}"` : '' };
+    },
+    writingReport() {
+      const w = S.writing, by = {}; for (const x of w) { const b = by[x.step] || (by[x.step] = { pieces: 0, passed: 0, firstPass: 0 }); b.pieces++; if (x.passed) b.passed++; if (x.firstPass) b.firstPass++; }
+      return { level: Learn.writeLevel(), pieces: w.length, passed: w.filter(x => x.passed).length, firstPass: w.filter(x => x.firstPass).length, minutes: Math.round(w.reduce((a, x) => a + (x.seconds | 0), 0) / 60), byStep: by };
+    },
     levelDone(id) { return !!S.levels[id]; },
     completeLevel(id) { S.levels[id] = true; delete S.progress[id]; save(); },
     reset() { S = fresh(); save(); },

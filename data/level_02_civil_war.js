@@ -45,7 +45,7 @@ window.LEVELS.push({
     'T...F.Z..X....F..==..T.~~......TT~~~~~~~~~~~~~~~~~~~~~~~BB~~~~~T',
     'T...FFFFFFFFFFF..==....~~...x..TT~~~~~~~~~~~~~~~~~~#__i______#~T',
     'T..2.............==....~~R...Y.TT~~~~~~~~#______#~~#CC_____n_#~T',
-    'T.......CCC.o....==....~~..N...TT~~~~~~~~#______#~~###########~T',
+    'T....$..CCC.o....==....~~..N...TT~~~~~~~~#______#~~###########~T',
     'T.T.....CCC............~~....T.TT~~~~~~~~########~~~~~~~~~~~~~~T',
     'T........3.....T....T..~~..l...TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~T',
     'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
@@ -74,6 +74,15 @@ window.LEVELS.push({
     { who: "Keeper Vale", text: "Rest now, Courier. The next page that is fading is World War II, 1939 to 1945." },
   ],
   ents: {
+    // Writing desk (js/writing.js). Letter Keeper Marsh holds William Joseph Short's documented words (cw100).
+    $: { kind: "npc", name: "Letter Keeper Marsh", look: { coat: "#5a5248", trim: "#e8e2d0", hat: "#2a2a2a", pants: "#4a4a44" },
+      lines: [{ who: "Letter Keeper Marsh", text: "A letter from a Georgia soldier to his wife was found. Put it in your field journal in his own words." }],
+      reward: [{ who: "Letter Keeper Marsh", text: "Thank you. The letter is safe in your journal." }],
+      write: { title: "A soldier's letter", steps: {
+        1: { id: "short_copy", title: "Letter from William Joseph Short", text: "At the time I am writing, there is terrible fighting going on.",
+          real: { fact: "cw100", by: "William Joseph Short", place: "in a letter about the battle of Kennesaw Mountain", src: "https://news.uga.edu/battle-kennesaw-mountain-letter-uga-libs-062714", title: "Letter provides firsthand account of Battle of Kennesaw Mountain (UGA Today)" } },
+        2: { id: "short_fill", title: "Letter from William Joseph Short", text: "At the time I am {writing}, there is terrible {fighting} going on.", bank: [["writing", "sleeping", "reading", "eating"], ["fighting", "singing", "raining", "cooking"]],
+          real: { fact: "cw100", by: "William Joseph Short", place: "in a letter about the battle of Kennesaw Mountain", src: "https://news.uga.edu/battle-kennesaw-mountain-letter-uga-libs-062714", title: "Letter provides firsthand account of Battle of Kennesaw Mountain (UGA Today)" } } } } },
     p: { kind: "item", flag: "page_cause", ground: ",",
       lines: ["A loose page from the Book of Record lies in the sand. The ink grows dark again as you read it."],
       fact: { text: "Slavery was the cause of the Civil War. When Georgia's leaders talked about leaving the United States, the reason they gave was that the North was against slavery.", src: "https://www.georgiaencyclopedia.org/articles/history-archaeology/secession/", id: "cw02" } },
