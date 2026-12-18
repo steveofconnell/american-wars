@@ -278,6 +278,8 @@
     },
     misses(n) { return S.log.filter(e => !e.ok).slice(-n).reverse(); },
     addFact(level, fact) { if (!S.journal.some(f => f.text === fact.text)) { S.journal.push({ level, text: fact.text, src: fact.src || '' }); save(); } },
+    // A real person's words seen on a card (engine.js showLine): kept in the same journal list, marked by the quote id.
+    addQuote(level, id, text, src) { if (!S.journal.some(f => f.quote === id)) { S.journal.push({ level, text, src: src || '', quote: id }); save(); } },
     journal() { return S.journal; },
     // A question the player or a parent marked as wrong or confusing, for the next round of fixes.
     flagQuestion(q) { S.flagged.push({ t: Date.now(), id: q.id || null, war: q.war || null, skill: q.skill, prompt: q.prompt, choices: q.choices, answer: q.answer }); save(); },

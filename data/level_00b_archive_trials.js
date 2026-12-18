@@ -1,8 +1,11 @@
 // The Archive Trials: the assessment chapter. Ten Examiners, one for each grade 3 skill area (see AREAS in js/learning.js).
 // Each asks 8 questions from the assessment bank (data/assessment_math.js, data/assessment_ela.js) with no hints and no
-// explanations, and the report then rates each area. Fictional setting, no historical claims.
+// explanations, and the report then rates each area. The guide is Susie King Taylor, a real person: she speaks only through
+// cards of her own documented words (data/quotes.js, ids taylor_01 to taylor_05) and the research facts cw60 to cw62. The
+// Examiners are made-up helpers with role titles and state no history.
 window.LEVELS.push({
   id: 'assessment', title: 'The Archive Trials', year: '',
+  guide: 'Susie King Taylor',
   player: { coat: '#2f5fa8', trim: '#e8d9a8', hat: '#1f3f78', pants: '#d8d0b8' },
   theme: { sky: '#1b2238', grass: '#2a2f45', floor: '#b9a27a', wall: '#5b4a3a' },
   map: [
@@ -29,8 +32,17 @@ window.LEVELS.push({
     { flag: 't_vocabulary', text: 'Visit every Examiner. Blue coats: math. Brown coats: reading.' },
     { flag: 't_grammar', text: 'Visit every Examiner. Blue coats: math. Brown coats: reading.' },
   ],
-  intro: ['Walk up to an Examiner and press ✕. You can stop any time: your place is saved after each Trial.'],
-  outro: ['Every Trial is complete. Open "Progress report" in the menu to see the rating for each skill.'],
+  intro: [
+    'Walk up to an Examiner and press ✕. You can stop any time: your place is saved after each Trial.',
+    'Susie King Taylor was born enslaved in Liberty County, Georgia, in 1848. She learned to read at secret schools in Savannah, even though Georgia law did not allow Black children to be taught.',
+    'She is a real person, so she does not talk to you. You read her own words on a card, with the date and where they come from.',
+    { quote: 'taylor_01', note: 'prevent: stop.' },
+  ],
+  outro: [
+    'Every Trial is complete. Open "Progress report" in the menu to see the rating for each skill.',
+    'Susie King Taylor spent three years with a regiment of Black Union soldiers as a nurse and laundress. She also taught many of the soldiers to read and write when they were off duty.',
+    { quote: 'taylor_03' },
+  ],
   ents: {
     a: { kind: 'npc', ground: '_', name: 'Examiner of Place Value', look: { coat: '#3d4f8a', trim: '#e8d9a8', hat: '#222' },
       lines: [{ who: 'Examiner of Place Value', text: 'Numbers have places, and every place has a value. Show me what you know about reading, comparing and rounding numbers.' }, { who: 'Examiner of Place Value', text: 'There are 8 questions. No hints. Take your time.' }],
@@ -65,17 +77,18 @@ window.LEVELS.push({
     g: { kind: 'npc', ground: '_', name: 'Examiner of Reading', look: { coat: '#7a4a2a', trim: '#e8d9a8', hat: '#222' },
       lines: [{ who: 'Examiner of Reading', text: 'Read each passage first. Then tell me what it is mostly about and how its ideas connect.' }, { who: 'Examiner of Reading', text: 'There are 8 questions. No hints. Take your time.' }],
       quiz: { subject: 'ela', n: 8, title: 'Trial of Reading', area: 'reading', assess: true }, flag: 't_reading',
-      reward: [{ who: 'Examiner of Reading', text: 'Your answers are recorded. Thank you, recruit.' }],
+      reward: [{ who: 'Examiner of Reading', text: 'Your answers are recorded. Thank you, recruit.' }, { quote: 'taylor_02' }],
+      fact: { id: 'cw61', text: 'In April 1862, at about age 13, Susie King Taylor escaped to St. Simons Island, Georgia. There she taught 40 children in a day school and taught grown-ups at night.', src: 'https://www.georgiaencyclopedia.org/articles/history-archaeology/susie-king-taylor-1848-1912/' },
       after: [{ who: 'Examiner of Reading', text: 'This Trial is done. Visit the Examiners you have not seen yet.' }] },
     h: { kind: 'npc', ground: '_', name: 'Examiner of Reading Closely', look: { coat: '#7a4a2a', trim: '#e8d9a8', hat: '#222' },
       lines: [{ who: 'Examiner of Reading Closely', text: 'I ask how you know. Find the proof in the text, and think about why the author wrote it.' }, { who: 'Examiner of Reading Closely', text: 'There are 8 questions. No hints. Take your time.' }],
       quiz: { subject: 'ela', n: 8, title: 'Trial of Reading Closely', area: 'evidence', assess: true }, flag: 't_evidence',
-      reward: [{ who: 'Examiner of Reading Closely', text: 'Your answers are recorded. Thank you, recruit.' }],
+      reward: [{ who: 'Examiner of Reading Closely', text: 'Your answers are recorded. Thank you, recruit.' }, { quote: 'taylor_04' }],
       after: [{ who: 'Examiner of Reading Closely', text: 'This Trial is done. Visit the Examiners you have not seen yet.' }] },
     i: { kind: 'npc', ground: '_', name: 'Examiner of Words', look: { coat: '#7a4a2a', trim: '#e8d9a8', hat: '#222' },
       lines: [{ who: 'Examiner of Words', text: 'Words are tools. Show me you can work out what a word means.' }, { who: 'Examiner of Words', text: 'There are 8 questions. No hints. Take your time.' }],
       quiz: { subject: 'ela', n: 8, title: 'Trial of Words', area: 'vocabulary', assess: true }, flag: 't_vocabulary',
-      reward: [{ who: 'Examiner of Words', text: 'Your answers are recorded. Thank you, recruit.' }],
+      reward: [{ who: 'Examiner of Words', text: 'Your answers are recorded. Thank you, recruit.' }, { quote: 'taylor_05' }],
       after: [{ who: 'Examiner of Words', text: 'This Trial is done. Visit the Examiners you have not seen yet.' }] },
     j: { kind: 'npc', ground: '_', name: 'Examiner of Sentences', look: { coat: '#7a4a2a', trim: '#e8d9a8', hat: '#222' },
       lines: [{ who: 'Examiner of Sentences', text: 'A clear record needs correct sentences. Find what is right and fix what is wrong.' }, { who: 'Examiner of Sentences', text: 'There are 8 questions. No hints. Take your time.' }],

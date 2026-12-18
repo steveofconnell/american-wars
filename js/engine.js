@@ -110,12 +110,33 @@
   // ---------- dialogue ----------
   let dq = [], dDone = null;
   function say(lines, done) {
-    dq = (lines || []).map(l => typeof l === 'string' ? { text: l } : l).filter(l => !l.named || Learn.codename()); dDone = done || null;
+    dq = (lines || []).map(l => typeof l === 'string' ? { text: l } : l.quote ? quoteCard(l) : l).filter(l => l && (!l.named || Learn.codename())); dDone = done || null;
     if (!dq.length) { if (dDone) dDone(); else mode = 'play'; return; }
     mode = 'dialog'; showLine();
   }
   // The voice clip is looked up by the line as written, so a line with {name} in it plays no clip.
-  function showLine() { const dl = $('dialog'); dl.style.display = 'block'; dl.className = 'panel' + (dq[0].letter ? ' letter' : ''); $('dwho').textContent = fill(dq[0].who); $('dtext').textContent = fill(dq[0].text); playVoice(dq[0]); }
+  function showLine() {
+    const dl = $('dialog'), ln = dq[0], c = ln.card; dl.style.display = 'block'; dl.className = 'panel' + (ln.letter ? ' letter' : '') + (c ? ' quote' : '');
+    $('dwho').textContent = fill(ln.who); $('dtext').textContent = c ? quoteShown(c) : fill(ln.text);
+    $('dtag').textContent = c ? 'Real person' : ''; $('dcite').innerHTML = c ? quoteCite(c, ln.note) : '';
+    if (c) Learn.addQuote((L && L.title) || '', ln.quote, c.text, c.url);   // the card is kept in the field journal
+    playVoice(ln);
+  }
+  // ---------- a real person's own words (data/quotes.js, made from research/quotes.json; see LEVEL_FORMAT.md) ----------
+  // A line {quote: id, note?} (or an entity's `quote: id | [ids]`) shows a "Their own words" card with the exact text, wrote or
+  // said, date, place and source. One shared documents voice reads every card; a real person speaks no other line.
+  const QUOTE_VOICE = 'Their own words';
+  const quoteOf = id => (window.QUOTES || {})[id];
+  function quoteCard(l) {
+    const c = quoteOf(l.quote);
+    if (!c) { if (typeof console !== 'undefined') console.warn('unknown quote id: ' + l.quote); return null; }
+    return { who: QUOTE_VOICE, text: c.text, quote: l.quote, card: c, note: l.note };
+  }
+  const quoteLines = q => [].concat(q || []).map(id => ({ quote: id }));
+  const linesOf = e => [...(e.lines || []), ...quoteLines(e.quote)];
+  // The words are shown exactly; a cut at the start or end is marked with an ellipsis outside the quoted words' own punctuation.
+  const quoteShown = c => (/^[a-z]/.test(c.text) ? '... ' : '') + c.text + (/[.!?"\u201D)]$/.test(c.text) ? '' : ' ...');
+  const quoteCite = (c, note) => `<div>${esc(c.person)} ${c.how} this.</div><div>${esc([c.date, c.place].filter(Boolean).join(' · '))}</div><div>From: ${esc(c.title)}</div>` + (note ? `<div class="qnote">${esc(note)}</div>` : '');
 
   // ---------- spoken lines (audio/manifest.js sets window.VOICE; missing audio or a blocked play() leaves the game silent) ----------
   // Same hash as tools/make_voices.py: 32-bit FNV-1a over the UTF-16 code units of who + '\u001f' + text.
@@ -303,11 +324,11 @@
   function interact(e) {
     if (e.kind === 'barrier') return say(e.locked || ['The way is blocked.']);
     if (e.requires && !flags[e.requires]) return say(e.locked || [{ who: e.name, text: 'Come back later.' }]);
-    if (e.flag && flags[e.flag]) return say(e.after || e.lines);
+    if (e.flag && flags[e.flag]) return say(e.after || linesOf(e));
     const finish = () => { const beat = e.flag ? setFlag(e.flag) : []; const lines = [...(e.reward || []), ...factLines(e), ...beat]; if (lines.length) say(lines); };
     if (e.quiz && e.quiz.assess && !hasAssessment()) return say([{ who: e.name, text: 'My questions are still being written. Come back soon.' }]);
     if (e.write && window.Writing && !window.Writing.stepFor(e.write, Learn.writeLevel())) return say(e.write.locked || [{ who: e.name, text: 'I have nothing for you yet. Try the other writing desks first, then come back.' }]);
-    say(e.lines, () => e.quiz ? startQuiz(e.quiz, finish) : e.task && window.Tasks ? startTask(e, finish) : e.write && window.Writing ? startWrite(e, finish) : finish());
+    say(linesOf(e), () => e.quiz ? startQuiz(e.quiz, finish) : e.task && window.Tasks ? startTask(e, finish) : e.write && window.Writing ? startWrite(e, finish) : finish());
   }
   function hurt(fromX, fromY, by) {
     if (P.inv > 0) return;
@@ -392,7 +413,7 @@
         else { vx = Math.sin(e.t / 60) > 0 ? .5 : -.5; if (Math.abs(e.x + vx - e.hx) > 40) vx = 0; }
         if (!blocked(e.x + vx, e.y)) e.x += vx;
         if (!blocked(e.x, e.y + vy)) e.y += vy;
-      } else if (e.kind === 'item' && !flags[e.flag] && d < 10) { const beat = setFlag(e.flag); say([...(e.lines || []), ...factLines(e), ...beat]); }
+      } else if (e.kind === 'item' && !flags[e.flag] && d < 10) { const beat = setFlag(e.flag); say([...linesOf(e), ...factLines(e), ...beat]); }
       else if (e.kind === 'exit' && d < 10) {
         const left = L.goals.filter(gl => !flags[gl.flag]);
         if (left.length) { P.y += 6; say(['Not yet. ' + left[0].text]); }
@@ -458,8 +479,11 @@
     }
     if (M.view === 'journal') {
       const j = Learn.journal();
-      el.innerHTML = '<h1>Field journal</h1><div class="sub">True facts collected on missions. ↑ ↓ scroll · ✕ back</div>' +
-        (j.map(f => `<div class="card"><b>${esc(f.level)}</b><br>${esc(f.text)}<br><span class="src">${esc(f.src)}</span></div>`).join('') || 'No facts collected yet.');
+      const facts = j.filter(f => !f.quote), words = j.filter(f => f.quote && quoteOf(f.quote));
+      el.innerHTML = '<h1>Field journal</h1><div class="sub">True facts and real people\'s own words, collected on missions. ↑ ↓ scroll · ✕ back</div>' +
+        (facts.map(f => `<div class="card"><b>${esc(f.level)}</b><br>${esc(f.text)}<br><span class="src">${esc(f.src)}</span></div>`).join('') || (words.length ? '' : 'No facts collected yet.')) +
+        (words.length ? '<h2>Their own words</h2>' + words.map(f => { const c = quoteOf(f.quote);
+          return `<div class="card qcard"><b>${esc(f.level)}</b> <span class="qtag">Real person</span><br><span class="qtext">&ldquo;${esc(quoteShown(c))}&rdquo;</span><br>${esc(c.person)} ${c.how} this. ${esc([c.date, c.place].filter(Boolean).join(' · '))}<br><span class="src">From: ${esc(c.title)} ${esc(c.url)}</span></div>`; }).join('') : '');
       return;
     }
     if (M.view === 'workbench') return renderWorkbench(el);
@@ -830,7 +854,7 @@
     if (hit('b') || hit('start')) return dadAct('back');
   }
 
-  // ---------- codename rite: Keeper Vale in the dark Archive (lines and lists in data/story.js, STORY.rite) ----------
+  // ---------- codename rite: the Keeper of the Archive in the dark Archive (lines and lists in data/story.js, STORY.rite) ----------
   // A list of beats: a spoken line, a pick (one word from a codename list), the whole name, the oath (held ✕ seals it
   // and writes the codename to the save), the Roll of Scouts. ✕ goes on (a first ✕ while words are still appearing
   // shows them all), ○ goes back one beat; after the seal, ○ goes back no further than the seal.
@@ -848,6 +872,7 @@
     });
     if (!quick) out.push(...(R.beforeReveal || []).map(line));
     out.push({ type: 'reveal' });
+    if (!quick) out.push(...(R.afterReveal || []).filter(l => !l.quote || quoteOf(l.quote)).map(l => l.quote ? { type: 'quote', id: l.quote, note: l.note } : line(l)));
     if (!quick) out.push(...(R.oathLead || []).map(line));
     out.push({ type: 'oath' });
     if (!quick) out.push(...(R.sealed || []).map(line));
@@ -905,6 +930,10 @@
       html += `<div class="rscene small">${RITE_SCENE}</div><div class="rlabel">Your codename</div><div class="rfull">` +
         ws.map((w, j) => `<span class="rword" style="animation-delay:${(.4 + j * .7).toFixed(2)}s">${esc(w)}</span>`).join(' ') + '</div>' + hint('✕ continue');
       secs = .4 + ws.length * .7 + .8;
+    } else if (b.type === 'quote') {   // a real person's own words, on paper, read by the documents voice
+      const c = quoteOf(b.id);
+      html += `<div class="rscene small">${RITE_SCENE}</div><div class="rwho">Their own words <span class="qtag">Real person</span></div><div class="rquote"><div class="qtext">&ldquo;${esc(quoteShown(c))}&rdquo;</div><div class="qcite">${quoteCite(c, b.note)}</div></div>` + hint('✕ continue');
+      if (!NC.preview) Learn.addQuote('Training Camp', b.id, c.text, c.url);
     } else if (b.type === 'oath') {
       const sentences = String(R.oath.text).split(/(?<=\.)\s+/);
       html += `<div class="roathhead">${esc(riteFill(R.oathHeader))}</div><div class="roath">` +
@@ -922,7 +951,7 @@
     el.innerHTML = html + '</div>';
     NC.until = secs ? Date.now() + secs * 1000 : 0;
     if (NC.voiced !== NC.i) {   // a beat's line plays once when the beat opens, not again when the choice moves
-      NC.voiced = NC.i; const v = b.type === 'line' ? b.line : b.type === 'oath' ? R.oath : b.type === 'roll' ? R.rollLine : null;
+      NC.voiced = NC.i; const v = b.type === 'line' ? b.line : b.type === 'quote' ? quoteCard({ quote: b.id }) : b.type === 'oath' ? R.oath : b.type === 'roll' ? R.rollLine : null;
       if (v) playVoice(v); else stopVoice();
     }
     const cur = el.querySelectorAll ? el.querySelectorAll('.cn.sel')[0] : null; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
@@ -977,9 +1006,15 @@
     }
   }
 
+  function leaveToMenu() {
+    stopVoice(); dq = []; dDone = null; TK = null; Q = null; $('dialog').style.display = 'none';
+    const qz = $('quiz'); qz.style.display = 'none'; qz.innerHTML = ''; qz.className = 'panel';
+    openMenu();
+  }
   function loop() {
     frame++; pollPad();
-    if (hit('parent') && (mode === 'play' || mode === 'menu' || mode === 'dialog')) openParent();
+    if (hit('start') && (mode === 'dialog' || mode === 'quiz' || mode === 'task')) leaveToMenu();   // Options (or Esc) goes back to the main menu from any talk, quiz or board
+    else if (hit('parent') && (mode === 'play' || mode === 'menu' || mode === 'dialog')) openParent();
     else if (mode === 'play') stepPlay(); else if (mode === 'dialog') stepDialog(); else if (mode === 'quiz') stepQuiz(); else if (mode === 'task') stepTask(); else if (mode === 'write') stepWrite(); else if (mode === 'name') stepName(); else stepMenu();
     draw();
     for (const k in pressed) delete pressed[k];

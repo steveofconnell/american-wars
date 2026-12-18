@@ -86,6 +86,22 @@
   #menu .rink { animation-duration: .25s; }
   #menu .rite-in.shown .rw, #menu .rite-in.shown .rword, #menu .rite-in.shown .rline, #menu .rite-in.shown .rink { animation: none; opacity: 1; }
   @keyframes rfade { from { opacity: 0; transform: translateY(.6vh); } to { opacity: 1; transform: none; } }
+  /* a real person's own words: old paper, large quotation marks, a gold "Real person" tag (engine.js quoteLine, showLine) */
+  #dtag, #menu .qtag { display: none; margin-left: 1.2vw; padding: .2vh .9vw; border-radius: 1vh; background: #ffd76a; color: #1a1a1a; font-family: Verdana, Geneva, sans-serif; font-size: 2.2vh; font-weight: bold; vertical-align: middle; }
+  #dialog.quote #dtag, #menu .qtag { display: inline-block; }
+  #dialog.quote { background: #f6efd9; color: #2a2418; border-color: #b8893a; }
+  #dialog.quote .who { color: #8a3a2a; }
+  #dialog.quote .hint { color: #7a6a4a; }
+  #dialog.quote #dtext { font-family: Georgia, 'Times New Roman', serif; font-size: 4vh; }
+  #dialog.quote #dtext::before { content: '\201C'; font-size: 7vh; line-height: 0; vertical-align: -2.4vh; margin-right: .4vw; color: #b8893a; }
+  #dialog.quote #dtext::after { content: '\201D'; font-size: 7vh; line-height: 0; vertical-align: -2.4vh; margin-left: .3vw; color: #b8893a; }
+  #dcite { display: none; margin-top: 1.2vh; font-size: 2.4vh; line-height: 1.4; color: #5a4a2a; }
+  #dialog.quote #dcite { display: block; }
+  #dcite .qnote { font-style: italic; margin-top: .6vh; }
+  #menu .rquote { background: #f6efd9; color: #2a2418; border: .5vh solid #b8893a; border-radius: 1vh; padding: 3vh 4vw; margin: 1vh 0 3vh; max-width: 80vw; font-family: Georgia, 'Times New Roman', serif; text-align: left; }
+  #menu .rquote .qtext { font-size: 4.6vh; line-height: 1.45; }
+  #menu .rquote .qcite { font-size: 2.6vh; line-height: 1.4; color: #5a4a2a; margin-top: 1.5vh; font-family: Verdana, Geneva, sans-serif; }
+  #menu .qcard .qtext { font-family: Georgia, 'Times New Roman', serif; font-size: 3vh; color: #fff; }
   #menu .when { color: #9fb4d8; font-size: 2.4vh; margin-right: 1vw; }
   #menu textarea { width: 100%; box-sizing: border-box; font-size: 3vh; font-family: Georgia, 'Times New Roman', serif; background: #f6efd9; color: #2a2418; border-radius: 1vh; padding: 1.5vh 1vw; }
   #menu select, #menu button { font-size: 2.6vh; padding: .6vh 1vw; }
@@ -139,7 +155,7 @@
 <div id="stage"><canvas id="c"></canvas></div>
 <div id="hud"><div id="hearts"></div><div class="obj" id="obj"></div><div id="compass"></div></div>
 <div id="prog"><div id="lvl"></div><div id="bar"><div id="barfill"></div></div><div id="mis"></div></div>
-<div id="dialog" class="panel"><div class="who" id="dwho"></div><div id="dtext"></div><div class="hint">✕ / Enter</div></div>
+<div id="dialog" class="panel"><div class="who"><span id="dwho"></span><span id="dtag"></span></div><div id="dtext"></div><div id="dcite"></div><div class="hint">✕ / Enter</div></div>
 <div id="quiz" class="panel"></div>
 <div id="menu" class="panel"></div>
 <script src="lib/three.min.js"></script>
@@ -159,6 +175,7 @@
 <script src="data/level_06_gulf_war_1991.js"></script>
 <script src="data/level_07_iraq_war_2003.js"></script>
 <script src="data/story.js"></script>
+<script src="data/quotes.js"></script>
 <script src="audio/manifest.js"></script>
 <script src="audio/dad/manifest.js"></script>
 <script src="js/tasks.js"></script>

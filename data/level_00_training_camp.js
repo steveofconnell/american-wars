@@ -1,13 +1,16 @@
-// Tutorial level. Fictional setting, no historical claims: it exists to teach the controls,
-// the quiz and the save system before the history levels are added.
+// Tutorial level and the pattern chapter for the real-guides rewrite (.workspace/notes/real_guides_rewrite_pattern.md).
+// The guide is Baron von Steuben. He speaks only through cards of his own documented words (data/quotes.js, ids
+// steuben_01 to steuben_05); the Drill Sergeant, the Cook and the Camp Clerk are made-up helpers with role titles and
+// ask for the work. The setting states no history beyond the two facts on the cards (rw48 and ww2_032).
 window.LEVELS.push({
   id: 'training_camp', title: 'Training Camp', year: '',
-  tool: 'beanbag',
+  guide: 'Baron von Steuben',
+  tool: 'Compass pulse',
   player: { coat: '#2f5fa8', trim: '#e8d9a8', hat: '#1f3f78', pants: '#d8d0b8' },
   map: [
     'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
     'T......................T...............T',
-    'T..A.A.A...............T.....e.........T',
+    'T..A.A.A......v........T.....e.........T',
     'T......................T...............T',
     'T..@.....a.$...........g........i......T',
     'T......................T...............T',
@@ -24,43 +27,50 @@ window.LEVELS.push({
     'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
   ],
   goals: [
-    { flag: 'drill', text: 'Talk to Captain Reed and pass the number drill.' },
+    { flag: 'drill', text: 'Talk to the Drill Sergeant and pass the number drill.' },
     { flag: 'read', text: 'Help the cook read the supply note.' },
     { flag: 'map', text: 'Cross the practice field and pick up the map case.' },
   ],
   intro: [
     'Welcome to Training Camp. Move with the stick or the D-pad.',
-    'Press ✕ next to a person to talk. Press ▢ to toss a beanbag.',
+    'Press ✕ next to a person to talk. Press ▢ to send out a Compass pulse.',
+    'Baron von Steuben stands on the drill field. He is a real person, so he does not talk to you. You read his own words on a card, with the date and where they come from.',
+    { quote: 'steuben_01', note: 'company: a group of soldiers. charge: care.' },
   ],
   outro: ['Training complete. You are ready for your first mission.'],
   ents: {
-    // Writing desk (js/writing.js, `write` in LEVEL_FORMAT.md): Captain Reed's dispatch desk. The orders are fictional.
-    $: { kind: 'npc', name: 'Clerk Finch', look: { coat: '#6a5a3a', trim: '#e8d9a8', hat: '#222222', pants: '#444444' },
-      lines: [{ who: 'Clerk Finch', text: 'This is the dispatch desk. Captain Reed leaves his orders here for the new recruits.' }, { who: 'Clerk Finch', text: 'Put the controller down and use the keyboard. Write in your field journal just what the order says.' }],
-      reward: [{ who: 'Clerk Finch', text: 'Filed. Come back for the next order whenever you like.' }],
-      write: { title: "Captain Reed's orders", steps: {
+    // Writing desk (js/writing.js, `write` in LEVEL_FORMAT.md): the Camp Clerk's dispatch desk. The orders are fictional.
+    $: { kind: 'npc', name: 'Camp Clerk', look: { coat: '#6a5a3a', trim: '#e8d9a8', hat: '#222222', pants: '#444444' },
+      lines: [{ who: 'Camp Clerk', text: 'This is the dispatch desk. The Drill Sergeant leaves orders here for the new recruits.' }, { who: 'Camp Clerk', text: 'Put the controller down and use the keyboard. Write in your field journal just what the order says.' }],
+      reward: [{ who: 'Camp Clerk', text: 'Filed. Come back for the next order whenever you like.' }],
+      write: { title: "The Drill Sergeant's orders", steps: {
         1: [
-          { id: 'reed_cook', title: "Captain Reed's order", text: 'Report to the cook.', from: { name: 'Captain Reed' } },
-          { id: 'reed_gate', title: "Captain Reed's order", text: 'Meet me at the gate.', from: { name: 'Captain Reed' } },
-          { id: 'reed_map', title: "Captain Reed's order", text: 'Bring the map case to the gate.', from: { name: 'Captain Reed' } },
-          { id: 'reed_beans', title: "Captain Reed's order", text: 'Count the sacks of beans.', from: { name: 'Captain Reed' } }],
+          { id: 'drill_cook', title: "The Drill Sergeant's order", text: 'Report to the cook.', from: { name: 'Drill Sergeant' } },
+          { id: 'drill_gate', title: "The Drill Sergeant's order", text: 'Meet me at the gate.', from: { name: 'Drill Sergeant' } },
+          { id: 'drill_map', title: "The Drill Sergeant's order", text: 'Bring the map case to the gate.', from: { name: 'Drill Sergeant' } },
+          { id: 'drill_beans', title: "The Drill Sergeant's order", text: 'Count the sacks of beans.', from: { name: 'Drill Sergeant' } }],
         2: [
-          { id: 'reed_cook_fill', title: "Captain Reed's order", text: 'Report to the {cook}.', bank: [['book', 'cook', 'look', 'hook']], from: { name: 'Captain Reed' } },
-          { id: 'reed_map_fill', title: "Captain Reed's order", text: 'Bring the map {case} to the gate.', bank: [['cake', 'cave', 'case', 'cage']], from: { name: 'Captain Reed' } },
-          { id: 'reed_march_fill', title: "Captain Reed's order", text: 'The scouts {marched} across the field.', bank: [['march', 'marched', 'marching', 'marches']], from: { name: 'Captain Reed' } }] } } },
-    a: { kind: 'npc', name: 'Captain Reed', look: { coat: '#7a2f2f', trim: '#e8d9a8', hat: '#222' },
-      lines: [{ who: 'Captain Reed', text: 'New recruit! A good scout is quick with numbers. Answer three and I will open the gate.' }],
+          { id: 'drill_cook_fill', title: "The Drill Sergeant's order", text: 'Report to the {cook}.', bank: [['book', 'cook', 'look', 'hook']], from: { name: 'Drill Sergeant' } },
+          { id: 'drill_map_fill', title: "The Drill Sergeant's order", text: 'Bring the map {case} to the gate.', bank: [['cake', 'cave', 'case', 'cage']], from: { name: 'Drill Sergeant' } },
+          { id: 'drill_march_fill', title: "The Drill Sergeant's order", text: 'The scouts {marched} across the field.', bank: [['march', 'marched', 'marching', 'marches']], from: { name: 'Drill Sergeant' } }] } } },
+    a: { kind: 'npc', name: 'Drill Sergeant', look: { coat: '#7a2f2f', trim: '#e8d9a8', hat: '#222' },
+      lines: [{ who: 'Drill Sergeant', text: 'New recruit! A good scout is quick with numbers. Answer three and I will open the gate.' }],
       quiz: { subject: 'math', n: 3, title: 'Number drill' }, flag: 'drill',
-      reward: [{ who: 'Captain Reed', text: 'Well done. The gate to the practice field is open.' }],
-      after: [{ who: 'Captain Reed', text: 'The gate is open. Off you go.' }] },
+      reward: [{ who: 'Drill Sergeant', text: 'Well done. The gate to the practice field is open.' }, { quote: 'steuben_04', note: 'The word is "Attention!"' }],
+      fact: { id: 'ww2_032', text: 'Fort Benning, near Columbus, Georgia, was the largest infantry training school in the world during the war.', src: 'https://www.georgiaencyclopedia.org/articles/history-archaeology/world-war-ii-in-georgia/' },
+      after: [{ who: 'Drill Sergeant', text: 'The gate is open. Off you go.' }] },
     b: { kind: 'npc', name: 'Cook', look: { coat: '#e8e2d0', hat: '#fff', pants: '#555' },
       lines: [{ who: 'Cook', text: 'My glasses broke. Can you read this supply note and answer my questions?' }],
       quiz: { subject: 'ela', n: 2, title: 'Supply note' }, flag: 'read',
-      reward: [{ who: 'Cook', text: 'Thank you! Supper will be on time tonight.' }],
+      reward: [{ who: 'Cook', text: 'Thank you! Supper will be on time tonight.' }, { quote: 'steuben_02' }],
       after: [{ who: 'Cook', text: 'Supper is at six.' }] },
-    g: { kind: 'barrier', requires: 'drill', locked: ['The gate is shut. Captain Reed has the key.'] },
+    // The guide: a real person. No lines of his own, only cards of his documented words (see LEVEL_FORMAT.md).
+    v: { kind: 'npc', name: 'Baron von Steuben', real: true, look: { coat: '#24407a', trim: '#e8d9a8', hat: '#1c1c1c', pants: '#f2efe6', skin: '#e6bf9c' },
+      quote: 'steuben_05', flag: 'met_steuben',
+      fact: { id: 'rw48', text: 'Baron von Steuben, a former Prussian officer, trained the soldiers at Valley Forge and wrote a handbook for the army.', src: 'https://www.nps.gov/vafo/learn/historyculture/valley-forge-history-and-significance.htm' } },
+    g: { kind: 'barrier', requires: 'drill', locked: ['The gate is shut. The Drill Sergeant has the key.'] },
     e: { kind: 'enemy', hp: 2, look: { coat: '#b8b8b8', hat: '#c33', pants: '#444' } },
-    i: { kind: 'item', flag: 'map', lines: ['You found the map case! The English redcoats guard the field. A beanbag sends them back to their side.'] },
+    i: { kind: 'item', flag: 'map', lines: ['You found the map case! The English redcoats guard the field. A Compass pulse sends them back to their side.'] },
     x: { kind: 'exit' },
   },
 });
