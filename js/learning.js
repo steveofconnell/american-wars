@@ -4,7 +4,7 @@
   // The save key never changes between game versions. migrate() adds any field a newer version needs and keeps
   // everything already stored, so updating the game files does not lose progress or the answer log.
   const KEY = 'studygame_save_v1';
-  const fresh = () => ({ v: 2, tick: 0, skills: {}, recent: [], levels: {}, journal: [], log: [], progress: {}, flagged: [], recentAreas: [], notes: [] });
+  const fresh = () => ({ v: 2, tick: 0, skills: {}, recent: [], levels: {}, journal: [], log: [], progress: {}, flagged: [], recentAreas: [], notes: [], settings: {} });
   const migrate = s => { const f = fresh(); for (const k in f) if (s[k] == null) s[k] = f[k]; s.v = 2; return s; };
   const SESSION = Date.now();
   let S;
@@ -185,6 +185,9 @@
     // Place in a level that is not finished yet: the missions done and the last safe spot.
     saveProgress(id, flags, home) { S.progress[id] = { flags: { ...flags }, home: { ...home } }; save(); },
     progress(id) { return S.progress[id] || null; },
+    // Player settings (for example voices on or off), stored in the same save under S.settings.
+    setting(k, dflt) { return S.settings && k in S.settings ? S.settings[k] : dflt; },
+    setSetting(k, v) { S.settings = S.settings || {}; S.settings[k] = v; save(); },
     // Writes the whole save (progress, ratings, answer log, journal, flagged questions) to a file in the download folder.
     // The same file is the report for review outside the game and the backup that restore() reads.
     download() {

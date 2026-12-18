@@ -78,12 +78,32 @@
     if (!dq.length) { if (dDone) dDone(); else mode = 'play'; return; }
     mode = 'dialog'; showLine();
   }
-  function showLine() { $('dialog').style.display = 'block'; $('dwho').textContent = dq[0].who || ''; $('dtext').textContent = dq[0].text; }
+  function showLine() { $('dialog').style.display = 'block'; $('dwho').textContent = dq[0].who || ''; $('dtext').textContent = dq[0].text; playVoice(dq[0]); }
+
+  // ---------- spoken lines (audio/manifest.js sets window.VOICE; missing audio or a blocked play() leaves the game silent) ----------
+  // Same hash as tools/make_voices.py: 32-bit FNV-1a over the UTF-16 code units of who + '\u001f' + text.
+  function voiceHash(who, text) {
+    const s = (who || '') + '\u001f' + text; let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return ('00000000' + h.toString(16)).slice(-8);
+  }
+  let voiceClip = null;
+  const voiceOn = () => Learn.setting('voices', true) !== false;
+  function stopVoice() { try { if (voiceClip) { voiceClip.pause(); voiceClip = null; } } catch (e) { voiceClip = null; } }
+  function playVoice(line) {
+    stopVoice();
+    try {
+      if (!voiceOn() || typeof Audio === 'undefined' || !window.VOICE) return;
+      const src = window.VOICE[voiceHash(line.who, line.text)]; if (!src) return;
+      const a = new Audio(src); voiceClip = a;
+      const p = a.play(); if (p && p.catch) p.catch(() => {});
+    } catch (e) { voiceClip = null; }
+  }
   function stepDialog() {
     if (!hit('a')) return;
     dq.shift();
     if (dq.length) return showLine();
-    $('dialog').style.display = 'none'; mode = 'play';
+    $('dialog').style.display = 'none'; mode = 'play'; stopVoice();
     const d = dDone; dDone = null; if (d) d();
   }
 
@@ -259,7 +279,7 @@
         (j.map(f => `<div class="card"><b>${esc(f.level)}</b><br>${esc(f.text)}<br><span class="src">${esc(f.src)}</span></div>`).join('') || 'No facts collected yet.');
       return;
     }
-    const items = [...window.LEVELS.map((l, i) => ({ text: `${l.title}${l.year ? '  ·  ' + l.year : ''}${Learn.levelDone(l.id) ? '  ✓' : ''}`, locked: !unlocked(i) })), { text: 'Progress report' }, { text: 'Field journal' }, { text: 'The story so far' }, { text: 'Restore progress from a backup file' }];
+    const items = [...window.LEVELS.map((l, i) => ({ text: `${l.title}${l.year ? '  ·  ' + l.year : ''}${Learn.levelDone(l.id) ? '  ✓' : ''}`, locked: !unlocked(i) })), { text: 'Progress report' }, { text: 'Field journal' }, { text: 'The story so far' }, { text: 'Restore progress from a backup file' }, { text: 'Voices: ' + (voiceOn() ? 'on' : 'off') }];
     M.n = items.length;
     el.innerHTML = '<h1>Study Game</h1><div class="sub">↑ ↓ choose · ✕ select · ▢ action · OPTIONS menu · F fullscreen</div>' +
       items.map((it, i) => `<div class="item${i === M.sel ? ' sel' : ''}${it.locked ? ' locked' : ''}">${it.locked ? '🔒 ' : ''}${esc(it.text)}</div>`).join('');
@@ -285,6 +305,7 @@
         inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { if (Learn.restore(String(rd.result))) location.reload(); else alert('That file is not a Study Game report.'); }; rd.readAsText(f); };
         inp.click();
       }
+      else if (M.sel === n + 4) { Learn.setSetting('voices', !voiceOn()); renderMenu(); }
       else if (unlocked(M.sel)) { $('menu').style.display = 'none'; loadLevel(M.sel); }
     }
   }
