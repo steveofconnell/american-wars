@@ -43,13 +43,69 @@
         'climbing out of the canyon', 'riding the big wave', 'singing in the canoe', 'napping in the sun',
         'howling at the moon', 'waiting by the gate', 'swimming across the lake', 'coming home at dawn'],
     },
+    // Played as dialogue just before the rite (Captain Reed hands the recruit over to Keeper Vale).
     codenameIntro: [
-      { who: 'Captain Reed', text: 'One more thing, recruit. Every scout of the Archive has a secret codename. On a mission, nobody uses a real name.' },
-      { who: 'Captain Reed', text: 'Pick three parts: a word that describes you, an animal, and something you are doing. Your codename goes on the Roll of Scouts.' },
+      { who: 'Captain Reed', text: 'That is the end of your training, recruit. One thing is left, and it is not mine to give.' },
+      { who: 'Captain Reed', text: 'Keeper Vale is waiting for you in the Archive. Walk slowly, and stand tall.' },
     ],
+    // The codename rite, run by Keeper Vale in the dark Archive (engine.js namingCeremony). Lines without {name} or
+    // {fullname} can have recorded voices; the few that name the scout are kept short. Order: opening, then for each
+    // part its lines, the pick and the line after it, then beforeReveal, the whole name, oathLead, the oath (held ✕
+    // seals it and writes the codename to the save), sealed, the Roll of Scouts with rollLine, and charge.
+    rite: {
+      opening: [
+        N('The Archive is dark and still. One lamp burns over the Book of Record.'),
+        N('A brass Compass rests on the open page. Its needle does not move.'),
+        V('Come in, recruit. Stand here, beside the Book.'),
+        V('Every scout of the Archive has stood in this spot, on a night like this one.'),
+        V('Tonight you choose your codename.'),
+        V('Your real name belongs to your home and your family. On a mission, you keep it safe and you do not say it.'),
+        V('Your codename is the name you use out there. People in every time and place will know you by it.'),
+        V('And it goes into the Book. This name is how history will know you.'),
+        V('So we do not hurry. A codename has three parts, and each part says something true about you.'),
+      ],
+      picks: [
+        { key: 'adjectives', cols: 8, ask: 'Choose your word', meaning: 'How you move through the world', lines: [
+          V('The first part is a word. It tells how you move through the world.'),
+          V('Some scouts are quiet. Some are bold. Some laugh, even on a hard day.'),
+          V('Do not pick the word that sounds the coolest. Pick the word that is you.'),
+        ], after: V('Good. That is how you move through the world.') },
+        { key: 'animals', cols: 8, ask: 'Choose your animal', meaning: 'What you are', lines: [
+          V('The second part is an animal. It tells what you are.'),
+          V('An owl sees what others miss. A bear stands its ground. A fox finds another way.'),
+          V('Think about the animal that is already inside you. When you know it, choose it.'),
+        ], after: V('Yes. That is what you are.') },
+        { key: 'actions', cols: 4, ask: 'Choose what you do', meaning: 'What you do', lines: [
+          V('The last part tells what you do.'),
+          V('One scout guards the bridge. One reads the old map. One comes home at dawn.'),
+          V('Choose what you would be doing on the day someone needs you.'),
+        ], after: V('Then that is what you do.') },
+      ],
+      beforeReveal: [
+        V('Now you will see your whole name for the first time. Look at it, and take your time.'),
+      ],
+      oathLead: [
+        V('A name in the Book is a promise. Before I write yours, you make the scout\'s oath.'),
+        V('Read it slowly. Say it out loud if you want to. Then hold the X button to seal it.'),
+      ],
+      oathHeader: 'I, {fullname}, promise:',
+      oath: V('I will tell what is true. I will be careful with the past. I will be kind to the people I meet there. I will help, and I will not try to change what happened. I will come home and remember.'),
+      hold: 'Hold ✕ to seal your oath',
+      sealed: [
+        N('The Compass gives one bright tick. The Book turns back to its very first page, the Roll of Scouts.'),
+      ],
+      rollLine: V('Let it be written. {fullname}, Scout of the Archive.'),
+      charge: [
+        V('The ink is dry. Your name is on the Roll, with every scout who came before you.'),
+        V('Wear it well, {name}.'),
+        V('Out there you will meet people on the hardest days of their lives. Help them. Be kind to them.'),
+        V('Tell the truth about what you see, even when it is hard to tell.'),
+        V('When a day goes badly, remember this room, and remember what you promised.'),
+        V('Now go. The Book is waiting for its pages.'),
+      ],
+    },
     codenameDone: [
       { who: 'Captain Reed', text: 'Welcome to the scouts, {name}.' },
-      N('Captain Reed writes a new line on the Roll of Scouts: {fullname}.'),
     ],
     // Names shown on the Roll of Scouts screen, with the level that must be finished before each one appears.
     roll: [{ name: 'Captain Reed' }, { name: 'Keeper Vale' }, { name: 'Ash', after: 'world_war_2' }],

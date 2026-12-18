@@ -178,8 +178,10 @@ window.LEVELS.push({
       lines: [
         { who: 'Sergeant Pruitt', text: 'Good. We are scraping this strip out of frozen ground, and it will be 2,500 feet long.' },
         { who: 'Sergeant Pruitt', text: 'Cargo planes will land here soon. Help me measure and count.' },
+        { who: 'Sergeant Pruitt', text: 'Beside the strip we need a small parking spot covered with steel mats. Each mat covers one square.' },
+        { who: 'Sergeant Pruitt', text: 'Set how many mats to order with the arrows, then press X. The truck lays them in rows.' },
       ],
-      quiz: { subject: 'math', n: 3, title: 'Measure the airstrip', skills: ['3.GSR.7.3', '3.NR.1.1', '3.PAR.3.5'] },
+      task: { type: 'matting', n: 3, title: 'Lay the steel mats' },
       flag: 'airstrip',
       reward: [
         { who: 'Sergeant Pruitt', text: 'The strip is measured. The planes can come.' },

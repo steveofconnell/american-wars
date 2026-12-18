@@ -262,6 +262,20 @@
     }
   }
 
+  // ---------- math is the move: hands-on task stages (the board and rounds are in js/tasks.js) ----------
+  // A task fills the same Q fields a quiz does (got, asked, spec.area, before), so the result screen, stars, badges,
+  // the Grade 4 notice and the hard-stage letter from Dad work unchanged. opts.preview (?level=N&task=<letter>) records nothing.
+  let TK = null;
+  function startTask(e, done, opts) {
+    const type = (window.Tasks.TYPES[e.task.type] || {}), sp = { ...e.task, war: L.id, who: e.name, area: e.task.area || type.area };
+    Q = { spec: sp, need: 0, got: 0, asked: 0, ids: [], done, before: sp.area ? Learn.areaStats(sp.area).rating : 0 };
+    stopVoice(); mode = 'task';
+    TK = window.Tasks.start(sp, { el: $('quiz'), hit, down, war: L.id, areaName, level: c => Learn.skillLevel(c), record: (q, ok, ch) => Learn.record(q, ok, ch),
+      end: r => { TK = null; if (opts && opts.preview) { $('quiz').style.display = 'none'; Q = null; mode = 'play'; return; } Q.got = r.got; Q.asked = r.asked; mode = 'quiz'; showResult(); } }, opts);
+    if (!TK) { Q = null; mode = 'play'; done(); }
+  }
+  function stepTask() { if (TK) window.Tasks.step(TK); }
+
   // ---------- play ----------
   function factLines(e) {
     if (!e.fact) return [];
@@ -274,7 +288,7 @@
     if (e.flag && flags[e.flag]) return say(e.after || e.lines);
     const finish = () => { const beat = e.flag ? setFlag(e.flag) : []; const lines = [...(e.reward || []), ...factLines(e), ...beat]; if (lines.length) say(lines); };
     if (e.quiz && e.quiz.assess && !hasAssessment()) return say([{ who: e.name, text: 'My questions are still being written. Come back soon.' }]);
-    say(e.lines, () => e.quiz ? startQuiz(e.quiz, finish) : finish());
+    say(e.lines, () => e.quiz ? startQuiz(e.quiz, finish) : e.task && window.Tasks ? startTask(e, finish) : finish());
   }
   function hurt(fromX, fromY, by) {
     if (P.inv > 0) return;
@@ -404,8 +418,8 @@
     el.className = 'panel' + (M.view === 'dispatch' || M.view === 'dadone' ? ' dx' : '');   // Dad's Dispatch uses a wider panel
     if (M.view === 'report') {
       const rows = Learn.report(), ses = Learn.sessions(), miss = Learn.misses(20), fl = Learn.flagged();
-      const areaRows = list => list.filter(a => a.n).map(a => `<tr><td>${esc(a.name)}</td><td>${esc(a.ga)}</td><td>${a.recentC} of last ${a.recentN}</td><td>${a.c} of ${a.n}</td><td>${a.rating ? stars(a.rating) + ' ' : ''}${a.label}</td></tr>`).join('');
-      const areaTable = list => ['math', 'ela'].map(sub => { const r = areaRows(list.filter(a => a.subject === sub)); return r ? `<h2>${sub === 'math' ? 'Math' : 'Reading and language'}</h2><table><tr><th>Skill area</th><th>Georgia domain</th><th>Recent</th><th>All</th><th>Rating</th></tr>${r}</table>` : ''; }).join('');
+      const areaRows = list => list.filter(a => a.n).map(a => `<tr><td>${esc(a.name)}</td><td>${esc(a.ga)}</td><td>${a.recentC} of last ${a.recentN}</td><td>${a.c} of ${a.n}</td><td>${a.act || ''}</td><td>${a.rating ? stars(a.rating) + ' ' : ''}${a.label}</td></tr>`).join('');
+      const areaTable = list => ['math', 'ela'].map(sub => { const r = areaRows(list.filter(a => a.subject === sub)); return r ? `<h2>${sub === 'math' ? 'Math' : 'Reading and language'}</h2><table><tr><th>Skill area</th><th>Georgia domain</th><th>Recent</th><th>All</th><th>of which hands-on</th><th>Rating</th></tr>${r}</table>` : ''; }).join('');
       const assess = Learn.areaReport(true);
       el.innerHTML = '<h1>Progress</h1><div class="sub">↑ ↓ scroll · ▢ save report file · ✕ back</div>' + gradeBadge(true) +
         (rows.length ? (assess.some(a => a.n) ? '<h2>Assessment chapter only</h2>' + areaTable(assess) + '<h2>All play so far</h2>' : '') + areaTable(Learn.areaReport()) +
@@ -446,7 +460,7 @@
       { act: 'restore', text: 'Restore progress from a backup file' }, { act: 'voices', text: 'Voices: ' + (voiceOn() ? 'on' : 'off') }, { act: 'voiceSpeed', text: 'Voice speed: ' + voiceSpeed() + 'x' },
       benchOpen() ? { act: 'workbench', text: `Workbench  ·  ${Learn.stars().have} ★ to spend` } : { act: 'workbench', text: 'Workbench (closed during the Archive Trials)', locked: true }];
     M.n = items.length; M.items = items;
-    el.innerHTML = '<h1>Study Game</h1>' + gradeBadge(false) + (M.notice ? `<div class="wbmsg">${esc(M.notice)}</div>` : '') +
+    el.innerHTML = '<h1>American Wars</h1>' + gradeBadge(false) + (M.notice ? `<div class="wbmsg">${esc(M.notice)}</div>` : '') +
       '<div class="sub">↑ ↓ choose · ✕ select · ▢ action · OPTIONS menu · F fullscreen</div>' +
       items.map((it, i) => `<div class="item${i === M.sel ? ' sel' : ''}${it.locked ? ' locked' : ''}">${it.locked ? '🔒 ' : ''}${esc(it.text)}</div>`).join('');
     const cur = el.querySelectorAll ? el.querySelectorAll('.item')[M.sel] : null; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
@@ -544,7 +558,7 @@
     {
       const it = parentItems()[M.psel]; if (!it) return;
       if (it.act === 'dispatch') openDispatch();
-      else if (it.act === 'code') { const back = () => { mode = 'menu'; M.view = 'parent'; $('hud').style.display = $('prog').style.display = 'none'; renderMenu(); }; namingCeremony(back, back); }
+      else if (it.act === 'code') { const back = () => { mode = 'menu'; M.view = 'parent'; $('hud').style.display = $('prog').style.display = 'none'; renderMenu(); }; namingCeremony(back, back, { quick: true }); }
       else if (it.act === 'new') { M.view = 'letter'; M.edit = null; renderMenu(); }
       else if (it.act === 'edit') { M.view = 'letter'; M.edit = it.i; renderMenu(); }
       else { M = { sel: 0, view: 'main' }; renderMenu(); }
@@ -758,49 +772,157 @@
     if (hit('b') || hit('start')) return dadAct('back');
   }
 
-  // ---------- codename ceremony: one word from each list in data/story.js, chosen with the D-pad ----------
-  const NAME_STEPS = [{ key: 'adjectives', title: 'Pick a word that describes you', cols: 5 }, { key: 'animals', title: 'Pick an animal', cols: 5 }, { key: 'actions', title: 'Pick what you are doing', cols: 2 }];
+  // ---------- codename rite: Keeper Vale in the dark Archive (lines and lists in data/story.js, STORY.rite) ----------
+  // A list of beats: a spoken line, a pick (one word from a codename list), the whole name, the oath (held ✕ seals it
+  // and writes the codename to the save), the Roll of Scouts. ✕ goes on (a first ✕ while words are still appearing
+  // shows them all), ○ goes back one beat; after the seal, ○ goes back no further than the seal.
+  // The parent screen runs the short form (picks, name, oath, Roll). ?view=codename&beat=N opens a preview at beat N
+  // that never writes the save (for screenshots).
+  const HOLD_FRAMES = 60;   // about one second at 60 frames a second
   let NC = null;
-  function namingCeremony(done, cancel) {
-    const C = SD().codenames, cur = Learn.codename();
-    NC = { step: 0, done, cancel: cancel || null, pick: [null, null, null], sel: [0, 0, 0] };
-    if (cur) [cur.adj, cur.animal, cur.action].forEach((w, k) => { const i = C[NAME_STEPS[k].key].indexOf(w); if (i >= 0) NC.sel[k] = i; });
+  function riteBeats(quick) {
+    const R = SD().rite || {}, line = l => ({ type: 'line', line: l }), out = [];
+    if (!quick) out.push(...(R.opening || []).map(line));
+    (R.picks || []).forEach((pk, k) => {
+      if (!quick) out.push(...(pk.lines || []).map(l => ({ ...line(l), part: k })));
+      out.push({ type: 'pick', k });
+      if (!quick && pk.after) out.push({ ...line(pk.after), part: k, show: k });
+    });
+    if (!quick) out.push(...(R.beforeReveal || []).map(line));
+    out.push({ type: 'reveal' });
+    if (!quick) out.push(...(R.oathLead || []).map(line));
+    out.push({ type: 'oath' });
+    if (!quick) out.push(...(R.sealed || []).map(line));
+    out.push({ type: 'roll' });
+    if (!quick) out.push(...(R.charge || []).map(line));
+    return out;
+  }
+  function namingCeremony(done, cancel, opts) {
+    const C = SD().codenames, R = SD().rite || {}, cur = Learn.codename(), o = opts || {};
+    NC = { i: 0, done, cancel: cancel || null, pick: [null, null, null], sel: [0, 0, 0], beats: riteBeats(!!o.quick), sealed: -1, hold: 0, armed: false, preview: !!o.preview };
+    if (cur) [cur.adj, cur.animal, cur.action].forEach((w, k) => { const i = C[R.picks[k].key].indexOf(w); if (i >= 0) NC.sel[k] = i; });
+    if (o.beat) {   // preview: jump to a beat, filling earlier picks with the current choice
+      NC.i = Math.max(0, Math.min(NC.beats.length - 1, o.beat | 0));
+      NC.beats.slice(0, NC.i).forEach(b => { if (b.type === 'pick') NC.pick[b.k] = C[R.picks[b.k].key][NC.sel[b.k]]; });
+      if (NC.beats.slice(0, NC.i).some(b => b.type === 'oath')) NC.sealed = NC.beats.findIndex(b => b.type === 'oath') + 1;
+    }
     stopVoice(); $('dialog').style.display = 'none'; $('hud').style.display = $('prog').style.display = 'none'; mode = 'name'; renderName();
   }
+  const riteFull = () => NC.pick[0] && NC.pick[1] && NC.pick[2] ? `${NC.pick[0]} ${NC.pick[1]}, ${NC.pick[2]}` : '';
+  const riteFill = s => String(s || '').replace(/\{fullname\}/g, riteFull() || 'Scout').replace(/\{name\}/g, NC.pick[0] && NC.pick[1] ? NC.pick[0] + ' ' + NC.pick[1] : 'Scout');
+  // Words appear one at a time: each word is a span with its own delay (index.html, .rw). Returns html and seconds.
+  function slowWords(text, step, cls) {
+    const ws = String(text).split(/\s+/).filter(Boolean);
+    return { html: ws.map((w, j) => `<span class="${cls || 'rw'}" style="animation-delay:${(j * step).toFixed(2)}s">${esc(w)}</span>`).join(' '), secs: ws.length * step + .6 };
+  }
+  // The Book of Record on its stand with the Compass on the open page, drawn as inline SVG.
+  const RITE_SCENE = '<svg viewBox="0 0 200 110" class="rsvg" aria-hidden="true">' +
+    '<defs><radialGradient id="rglow" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".55"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient></defs>' +
+    '<ellipse cx="100" cy="48" rx="95" ry="46" fill="url(#rglow)"/>' +
+    '<path d="M100 30 C80 22 50 22 28 28 L28 78 C50 72 80 72 100 80 Z" fill="#f6efd9" stroke="#b8893a" stroke-width="1.5"/>' +
+    '<path d="M100 30 C120 22 150 22 172 28 L172 78 C150 72 120 72 100 80 Z" fill="#efe4c4" stroke="#b8893a" stroke-width="1.5"/>' +
+    '<g stroke="#c9b98e" stroke-width="1">' + [38, 46, 54, 62].map(y => `<line x1="38" y1="${y}" x2="88" y2="${y - 2}"/><line x1="112" y1="${y - 2}" x2="162" y2="${y}"/>`).join('') + '</g>' +
+    '<path d="M70 82 L130 82 L120 92 L80 92 Z M92 92 L108 92 L110 106 L90 106 Z" fill="#5a3d1e" stroke="#3a2610"/>' +
+    '<circle cx="100" cy="22" r="14" fill="#c9a44a" stroke="#ffd76a" stroke-width="2"/><circle cx="100" cy="22" r="10" fill="#1a1d2e" stroke="#8a6a2a"/>' +
+    '<path d="M100 13 L103 22 L100 31 L97 22 Z" fill="#ffd76a"/><circle cx="100" cy="22" r="1.6" fill="#1a1d2e"/></svg>';
   function renderName() {
-    const el = $('menu'), C = SD().codenames, p = NC.pick, s = NC.step; el.style.display = 'block';
-    const part = (k, blank) => p[k] ? `<span class="cnpart">${esc(p[k])}</span>` : (k === s ? `<span class="cnnow">${blank}</span>` : `<span class="cnblank">${blank}</span>`);
-    let html = `<h1>Your codename</h1><div class="cnprev">${part(0, 'word')} ${part(1, 'animal')}, ${part(2, 'doing what')}</div>`;
-    if (s < 3) {
-      const st = NAME_STEPS[s], list = C[st.key];
-      html += `<div class="sub">Step ${s + 1} of 3: ${st.title}.   ↑ ↓ ← → move · ✕ pick${s > 0 || NC.cancel ? ' · ○ go back' : ''}</div>` +
-        `<div class="cngrid" style="grid-template-columns:repeat(${st.cols},1fr)">` + list.map((w, i) => `<div class="cn${i === NC.sel[s] ? ' sel' : ''}">${esc(w)}</div>`).join('') + '</div>';
-    } else html += '<div class="cnok">This is your secret codename. Scouts never use their real names on a mission.</div><div class="sub">✕ keep it · ○ change the last part</div>';
-    el.innerHTML = html;
+    const el = $('menu'), C = SD().codenames, R = SD().rite || {}, b = NC.beats[NC.i], p = NC.pick;
+    el.style.display = 'block'; el.className = 'panel rite'; el.scrollTop = 0;
+    const back = NC.i > Math.max(0, NC.sealed) || (NC.i === 0 && NC.cancel) ? '<span class="rback">○ back</span>' : '';
+    const hint = (t) => `<div class="rhint"><span class="rdo">${t}</span>${back}</div>`;
+    const part = (k, blank) => p[k] ? `<span class="cnpart${b.show === k ? ' rnew' : ''}">${esc(p[k])}</span>` : (b.type === 'pick' && b.k === k ? `<span class="cnnow">${blank}</span>` : `<span class="cnblank">${blank}</span>`);
+    const preview = `<div class="rname">${part(0, 'word')} ${part(1, 'animal')}, ${part(2, 'doing what')}</div>`;
+    let html = `<div class="rite-in${NC.preview ? ' shown' : ''}" data-beat="${NC.i}">`, secs = 0;   // a preview shows the words at once
+    if (b.type === 'line') {
+      const t = slowWords(riteFill(b.line.text), .22); secs = t.secs;
+      html += `<div class="rscene">${RITE_SCENE}</div>` + (b.part != null ? preview : '') +
+        `<div class="rwho">${esc(b.line.who || '')}</div><div class="rtext">${t.html}</div>` + hint('✕ continue');
+    } else if (b.type === 'pick') {
+      const pk = R.picks[b.k], list = C[pk.key];
+      html += preview + `<div class="rask">${esc(pk.ask)} <span class="rmean">· ${esc(pk.meaning)}</span></div>` +
+        `<div class="cngrid rgrid c${pk.cols || 5}" style="grid-template-columns:repeat(${pk.cols || 5},1fr)">` + list.map((w, i) => `<div class="cn${i === NC.sel[b.k] ? ' sel' : ''}">${esc(w)}</div>`).join('') + '</div>' +
+        hint('Move with the arrows · ✕ choose');
+    } else if (b.type === 'reveal') {
+      const ws = [p[0], p[1] + ',', ...String(p[2]).split(' ')];
+      html += `<div class="rscene small">${RITE_SCENE}</div><div class="rlabel">Your codename</div><div class="rfull">` +
+        ws.map((w, j) => `<span class="rword" style="animation-delay:${(.4 + j * .7).toFixed(2)}s">${esc(w)}</span>`).join(' ') + '</div>' + hint('✕ continue');
+      secs = .4 + ws.length * .7 + .8;
+    } else if (b.type === 'oath') {
+      const sentences = String(R.oath.text).split(/(?<=\.)\s+/);
+      html += `<div class="roathhead">${esc(riteFill(R.oathHeader))}</div><div class="roath">` +
+        sentences.map((t, j) => `<div class="rline" style="animation-delay:${(j * .9).toFixed(2)}s">${esc(t)}</div>`).join('') + '</div>' +
+        `<div class="rhold"><div id="rholdfill" style="width:${Math.round(100 * NC.hold / HOLD_FRAMES)}%"></div><span>${esc(R.hold)}</span></div>` + hint('Hold ✕');
+      secs = 0;   // a held ✕ seals; no tap needed
+    } else if (b.type === 'roll') {
+      const names = (SD().roll || []).filter(r => !r.after || Learn.levelDone(r.after)), full = riteFull();
+      const t = slowWords(riteFill(R.rollLine.text), .22);
+      html += '<div class="rroll"><div class="rrolltitle">The Roll of Scouts</div>' + names.map(r => `<div class="rrollname">${esc(r.name)}</div>`).join('') +
+        `<div class="rrollname me">${[...full].map((c, j) => `<span class="rink" style="animation-delay:${(.5 + j * .07).toFixed(2)}s">${c === ' ' ? '&nbsp;' : esc(c)}</span>`).join('')}</div></div>` +
+        `<div class="rwho">${esc(R.rollLine.who || '')}</div><div class="rtext small">${t.html}</div>` + hint('✕ continue');
+      secs = Math.max(t.secs, .5 + full.length * .07 + .4);
+    }
+    el.innerHTML = html + '</div>';
+    NC.until = secs ? Date.now() + secs * 1000 : 0;
+    if (NC.voiced !== NC.i) {   // a beat's line plays once when the beat opens, not again when the choice moves
+      NC.voiced = NC.i; const v = b.type === 'line' ? b.line : b.type === 'oath' ? R.oath : b.type === 'roll' ? R.rollLine : null;
+      if (v) playVoice(v); else stopVoice();
+    }
     const cur = el.querySelectorAll ? el.querySelectorAll('.cn.sel')[0] : null; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
   }
+  function riteGo(i) {
+    const b = NC.beats[NC.i];
+    if (i < NC.i && b.type === 'pick') NC.pick[b.k] = null;   // backing out of a pick clears it
+    if (i < NC.i && NC.beats[i].type === 'pick') NC.pick[NC.beats[i].k] = null;   // back onto a pick: choose again
+    NC.i = i; NC.hold = 0; NC.armed = false; NC.voiced = null; renderName();
+  }
+  function riteEnd() {
+    stopVoice(); const el = $('menu'); el.style.display = 'none'; el.className = 'panel';
+    if (L && P) $('hud').style.display = $('prog').style.display = 'block';
+    mode = 'play'; const d = NC.done; NC = null; d();
+  }
   function stepName() {
-    const s = NC.step;
-    if (s < 3) {
-      const n = SD().codenames[NAME_STEPS[s].key].length, cols = NAME_STEPS[s].cols; let i = NC.sel[s];
+    const b = NC.beats[NC.i], last = NC.i === NC.beats.length - 1;
+    if (hit('b')) {
+      if (NC.i > Math.max(0, NC.sealed)) return riteGo(NC.i - 1);
+      if (NC.i === 0 && NC.cancel) { stopVoice(); const el = $('menu'); el.className = 'panel'; const c = NC.cancel; NC = null; return c(); }
+      return;
+    }
+    if (b.type === 'pick') {
+      const R = SD().rite, pk = R.picks[b.k], list = SD().codenames[pk.key], n = list.length, cols = pk.cols || 5; let i = NC.sel[b.k];
       if (hit('left')) i = (i + n - 1) % n;
       if (hit('right')) i = (i + 1) % n;
       if (hit('up') && i - cols >= 0) i -= cols;
       if (hit('down') && i + cols < n) i += cols;
-      if (i !== NC.sel[s]) { NC.sel[s] = i; renderName(); }
-      if (hit('a')) { NC.pick[s] = SD().codenames[NAME_STEPS[s].key][i]; NC.step++; renderName(); }
-      else if (hit('b')) { if (s > 0) { NC.step--; NC.pick[NC.step] = null; renderName(); } else if (NC.cancel) { const c = NC.cancel; NC = null; c(); } }
-    } else if (hit('a')) {
-      Learn.setCodename({ adj: NC.pick[0], animal: NC.pick[1], action: NC.pick[2] });
-      $('menu').style.display = 'none'; if (L && P) $('hud').style.display = $('prog').style.display = 'block';
-      mode = 'play'; const d = NC.done; NC = null; d();
-    } else if (hit('b')) { NC.step = 2; NC.pick[2] = null; renderName(); }
+      if (i !== NC.sel[b.k]) { NC.sel[b.k] = i; renderName(); }
+      if (hit('a')) { NC.pick[b.k] = list[i]; riteGo(NC.i + 1); }
+      return;
+    }
+    if (b.type === 'oath') {   // hold ✕ for about a second; letting go early empties the bar
+      const fill = $('rholdfill');
+      if (!NC.armed) { if (!down('a')) NC.armed = true; return; }
+      if (down('a')) {
+        NC.hold++; if (fill) fill.style.width = Math.round(100 * NC.hold / HOLD_FRAMES) + '%';
+        if (NC.hold >= HOLD_FRAMES) {
+          if (!NC.preview) Learn.setCodename({ adj: NC.pick[0], animal: NC.pick[1], action: NC.pick[2] });
+          NC.sealed = NC.i + 1; riteGo(NC.i + 1);
+        }
+      } else if (NC.hold) { NC.hold = 0; if (fill) fill.style.width = '0%'; }
+      return;
+    }
+    if (hit('a')) {
+      if (NC.until && Date.now() < NC.until) {   // first ✕ shows the rest of the words at once
+        NC.until = 0; const inn = $('menu').querySelector && $('menu').querySelector('.rite-in'); if (inn && inn.classList) inn.classList.add('shown');
+        return;
+      }
+      if (last) return riteEnd();
+      riteGo(NC.i + 1);
+    }
   }
 
   function loop() {
     frame++; pollPad();
     if (hit('parent') && (mode === 'play' || mode === 'menu' || mode === 'dialog')) openParent();
-    else if (mode === 'play') stepPlay(); else if (mode === 'dialog') stepDialog(); else if (mode === 'quiz') stepQuiz(); else if (mode === 'name') stepName(); else stepMenu();
+    else if (mode === 'play') stepPlay(); else if (mode === 'dialog') stepDialog(); else if (mode === 'quiz') stepQuiz(); else if (mode === 'task') stepTask(); else if (mode === 'name') stepName(); else stepMenu();
     draw();
     for (const k in pressed) delete pressed[k];
     requestAnimationFrame(loop);
@@ -810,6 +932,9 @@
   if (jump === null && view === 'workbench') { M.sel = M.items.findIndex(it => it.act === 'workbench'); pressed.a = true; stepMenu(); delete pressed.a; }   // ?view=workbench opens the Workbench
   if (jump === null && view === 'parent') openParent();   // ?view=parent opens the parent screen
   if (jump === null && view === 'dispatch') openDispatch();   // ?view=dispatch opens Dad's Dispatch (recording Dad's voice)
-  if (jump === null && view === 'codename' && SD().codenames) namingCeremony(openMenu, openMenu);   // ?view=codename shows the ceremony
+  // ?level=N&task=<entity letter>&round=R&demo=hit|under|over shows a hands-on board at once (for screenshots); it records nothing.
+  { const sp = new URLSearchParams(location.search), tk = sp.get('task'), te = tk && L && window.Tasks ? ents.find(x => x.id === tk && x.task) : null;
+    if (te) { dq = []; dDone = null; $('dialog').style.display = 'none'; startTask(te, () => {}, { preview: true, round: +(sp.get('round') || 0), demo: sp.get('demo') }); } }
+  if (jump === null && view === 'codename' && SD().codenames) { const bt = new URLSearchParams(location.search).get('beat'); namingCeremony(openMenu, openMenu, bt !== null ? { preview: true, beat: +bt } : {}); }   // ?view=codename shows the rite; &beat=N previews beat N without saving
   loop();
 })();

@@ -127,7 +127,7 @@
     const last = rows.slice(-12), c = rows.filter(e => e.ok).length, rc = last.filter(e => e.ok).length;
     const pct = last.length ? rc / last.length : 0;
     const rating = rows.length < 4 ? 0 : pct < .6 ? 1 : pct < .85 ? 2 : 3;
-    return { n: rows.length, c, recentN: last.length, recentC: rc, pct, rating, label: LABEL[rating] };
+    return { n: rows.length, c, recentN: last.length, recentC: rc, pct, rating, label: LABEL[rating], act: rows.filter(e => e.mode === 'action').length };
   }
   // Grade badge. Grade 3 until every grade 3 area (the ten without ext) is rated Strong at the same time; then Grade 4
   // for good. Judged from the ratings above; the save keeps only the time it was first reached (S.grade4), so that a
@@ -247,7 +247,7 @@
     record(q, ok, chosen) {
       const s = st(q.skill);
       if (q.label) s.label = q.label;
-      S.log.push({ t: Date.now(), session: SESSION, id: q.id || null, war: q.war || null, skill: q.skill, label: q.label || null, level: s.lvl, prompt: q.prompt, choices: q.choices, chosen, answer: q.answer, ok });
+      S.log.push({ t: Date.now(), session: SESSION, id: q.id || null, war: q.war || null, skill: q.skill, label: q.label || null, level: s.lvl, prompt: q.prompt, choices: q.choices, chosen, answer: q.answer, ok, ...(q.mode ? { mode: q.mode } : {}) });   // mode 'action': a hands-on round (js/tasks.js)
       if (S.log.length > 5000) S.log.shift();
       S.tick++; s.n++;
       if (ok) { s.c++; s.streak++; s.box = Math.min(4, s.box + 1); if (s.streak % 3 === 0) s.lvl = Math.min(3, s.lvl + 1); }
@@ -343,6 +343,8 @@
       const k = S.letterCount[kind] | 0; S.letterCount[kind] = k + 1; save();
       return { text: defaults[k % defaults.length], own: false };
     },
+    // The per-standard level (1 to 3) the game keeps for a standard; hands-on stages (js/tasks.js) size their numbers by it.
+    skillLevel(code) { return (S.skills[code] && S.skills[code].lvl) || 1; },
     levelDone(id) { return !!S.levels[id]; },
     completeLevel(id) { S.levels[id] = true; delete S.progress[id]; save(); },
     reset() { S = fresh(); save(); },

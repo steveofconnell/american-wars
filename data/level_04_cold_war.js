@@ -82,8 +82,10 @@ window.LEVELS.push({
       lines: [
         { who: 'Sergeant Mills', text: 'You must be the new loader. The roads, railroads and waterways into West Berlin are blocked, so food and coal come by airplane.' },
         { who: 'Sergeant Mills', text: 'Help me count the cargo for the next planes.' },
+        { who: 'Sergeant Mills', text: 'Each plane has a load line in its hold. Fill the hold right up to the line with pallets of sacks.' },
+        { who: 'Sergeant Mills', text: 'Set the number of pallets with the arrows, then press X to load the plane.' },
       ],
-      quiz: { subject: 'math', n: 3, title: 'Count the cargo', skills: ['3.PAR.3.6', '3.PAR.3.5', '3.PAR.3.1', '4.NR.2.2', '4.NR.2.3', '4.NR.2.5'] },
+      task: { type: 'cargo', n: 3, title: 'Load the plane' },
       flag: 'count',
       reward: [
         { who: 'Sergeant Mills', text: 'Good counting. The gate to the runways is open.' },
