@@ -31,6 +31,8 @@
     pad = padPrev = now;
   }
   const down = k => keys[k] || pad[k], hit = k => pressed[k];
+  // Upgrades and badges (tables in learning.js): up('reach') is the number in use now, has('twin') whether a badge is unlocked.
+  const up = id => Learn.up(id), has = id => Learn.hasBadge(id);
 
   const SOLID = new Set(['~', 'T', '#', 'F', 'A', 'H', 'R', 'C', 'S', 'J']);
   let frame = 0;
@@ -50,7 +52,7 @@
     L = window.LEVELS[i]; L.index = i; flags = {}; ents = []; shots = [];
     const width = Math.max(...L.map.map(r => r.length));
     map = L.map.map((row, ty) => [...row.padEnd(width, 'T')].map((ch, tx) => {
-      if (ch === '@') { P = { x: tx * T + 8, y: ty * T + 8, dx: 0, dy: 1, hearts: 3, inv: 0, cool: 0, step: 0, home: null }; P.home = { x: P.x, y: P.y }; return '.'; }
+      if (ch === '@') { P = { x: tx * T + 8, y: ty * T + 8, dx: 0, dy: 1, hearts: up('heart'), inv: 0, still: 0, dash: 0, dashCool: 0, cool: 0, step: 0, home: null }; P.home = { x: P.x, y: P.y }; return '.'; }
       const def = L.ents[ch];
       if (!def) return ch;
       ents.push({ ...def, id: ch, tx, ty, x: tx * T + 8, y: ty * T + 8, hx: tx * T + 8, hp: def.hp || 2, t: 0 });
@@ -68,7 +70,9 @@
   // Set a flag: the place becomes the checkpoint, progress is saved, and a story beat plays if this finished the right mission.
   function setFlag(f) {
     const before = goalsDone(); flags[f] = true; P.home = { x: P.x, y: P.y }; Learn.saveProgress(L.id, flags, P.home);
-    const after = goalsDone(); return after > before ? ((story().beats || {})[after] || []) : [];
+    const after = goalsDone();
+    if (after > before && has('mission')) P.hearts = Math.min(up('heart'), P.hearts + 1);
+    return after > before ? ((story().beats || {})[after] || []) : [];
   }
 
   // ---------- dialogue ----------
@@ -114,24 +118,40 @@
   // A stage works on one skill area. spec.area fixes it; otherwise the weakest area this stage can serve is chosen.
   function startQuiz(spec, done) {
     const sp = { ...spec, war: L.id }; sp.area = spec.area || Learn.pickArea(sp) || undefined;
-    Q = { spec: sp, need: spec.n || 3, got: 0, asked: 0, ids: [], sel: 0, q: null, shown: false, done }; mode = 'quiz'; nextQ();
+    Q = { spec: sp, need: spec.n || 3, got: 0, asked: 0, ids: [], sel: 0, q: null, shown: false, done, before: sp.area ? Learn.areaStats(sp.area).rating : 0 }; mode = 'quiz'; nextQ();
   }
+  const stageStars = () => { const pct = Q.got / Q.asked; return pct >= .85 ? 3 : pct >= .6 ? 2 : 1; };
+  // Stars for the bank: the stage's 1 to 3 stars, doubled when the stage moved its skill area up a rating
+  // (Needs work to Getting there, or Getting there to Strong). The assessment chapter awards nothing.
+  const awardsStars = () => !Q.spec.assess && L.id !== 'assessment';
   function nextQ() {
     Q.q = Learn.next({ ...Q.spec, askedIds: Q.ids });
     if (!Q.q) { if (Q.asked) return showResult(); $('quiz').style.display = 'none'; mode = 'play'; const d = Q.done; Q = null; return d(); }
     if (Q.q.id) Q.ids.push(Q.q.id); Q.sel = 0; Q.shown = false; Q.flagged = false; renderQuiz();
   }
-  function showResult() { Q.result = true; renderQuiz(); }
+  function showResult() {
+    Q.result = true;
+    if (awardsStars()) {
+      const n = stageStars(), r = Q.spec.area ? Learn.areaStats(Q.spec.area) : null, dbl = !!r && Q.before >= 1 && r.rating > Q.before;
+      Q.award = { n: dbl ? 2 * n : n, dbl, label: r ? r.label : '', bank: Learn.awardStars(dbl ? 2 * n : n), badges: Learn.checkBadges() };
+    }
+    renderQuiz();
+  }
   function renderQuiz() {
     const el = $('quiz'), q = Q.q; el.style.display = 'flex'; el.innerHTML = '';
     const add = (cls, text) => { const d = document.createElement('div'); d.className = cls; d.textContent = text; el.appendChild(d); return d; };
     const skill = Q.spec.area ? '   ·   Skill: ' + areaName(Q.spec.area) : '';
     if (Q.result) {
-      const pct = Q.got / Q.asked, n = pct >= .85 ? 3 : pct >= .6 ? 2 : 1, r = Q.spec.area ? Learn.areaStats(Q.spec.area) : null;
+      const n = stageStars(), r = Q.spec.area ? Learn.areaStats(Q.spec.area) : null, A = Q.award;
       add('top', Q.spec.title || 'Challenge');
       if (Q.spec.area) add('prompt', 'Skill: ' + areaName(Q.spec.area));
       add('prompt', `${Q.got} of ${Q.asked} correct   ${stars(n)}`);
       if (r) add('explain', `Rating in this skill so far: ${r.label}${r.rating ? '  ' + stars(r.rating) : ''}  (${r.recentC} of the last ${r.recentN} correct)`);
+      if (A) {
+        if (A.dbl) add('explain', `Your rating went up to ${A.label}, so this stage pays double!`);
+        add('explain', `+${A.n} ★ for your star bank.   Star bank: ${A.bank} ★   (spend stars at the Workbench in the menu)`);
+        for (const b of A.badges) add('explain', `New badge: ${b.name}! ${b.what}`);
+      }
       add('hint', '✕ continue');
       return;
     }
@@ -179,42 +199,77 @@
     if (e.quiz && e.quiz.assess && !hasAssessment()) return say([{ who: e.name, text: 'My questions are still being written. Come back soon.' }]);
     say(e.lines, () => e.quiz ? startQuiz(e.quiz, finish) : finish());
   }
-  function hurt(fromX, fromY) {
+  function hurt(fromX, fromY, by) {
     if (P.inv > 0) return;
-    P.hearts--; P.inv = 90;
+    P.hearts--; P.inv = up('shield'); P.still = 0;
+    if (by && has('bounce')) by.stun = 40;
     const a = Math.atan2(P.y - fromY, P.x - fromX);
     for (let i = 0; i < 10; i++) { const nx = P.x + Math.cos(a) * 2, ny = P.y + Math.sin(a) * 2; if (!blocked(nx, ny)) { P.x = nx; P.y = ny; } }
-    if (P.hearts <= 0) { P.hearts = 3; P.x = P.home.x; P.y = P.home.y; say(['The Compass pulls you back to your last safe spot. Rest, then try again.']); }
+    if (P.hearts <= 0) { P.hearts = up('heart'); P.x = P.home.x; P.y = P.home.y; say(['The Compass pulls you back to your last safe spot. Rest, then try again.']); }
   }
   function hud() {
     const done = L.goals.filter(gl => flags[gl.flag]).length, total = L.goals.length, goal = L.goals.find(gl => !flags[gl.flag]);
-    $('hearts').textContent = '♥'.repeat(P.hearts) + '♡'.repeat(3 - P.hearts) + '   ' + L.title;
+    $('hearts').textContent = '♥'.repeat(Math.max(0, P.hearts)) + '♡'.repeat(Math.max(0, up('heart') - P.hearts)) + '   ' + L.title + '   ★ ' + Learn.stars().have;
     $('obj').textContent = goal ? goal.text : 'All done here. Find the way out.';
+    const tg = up('compass') ? missionTarget() : null, cp = $('compass');
+    if (cp) {
+      cp.style.display = tg ? 'block' : 'none';
+      if (tg) { const d = Math.hypot(tg.x - P.x, tg.y - P.y), deg = Math.round(Math.atan2(tg.y - P.y, tg.x - P.x) * 180 / Math.PI);
+        const html = d < 20 ? '◆ Mission is right here' : `<span style="display:inline-block;transform:rotate(${deg}deg)">➤</span> Next mission`;
+        if (cp.innerHTML !== html) cp.innerHTML = html; }
+    }
     $('lvl').textContent = `Level ${L.index + 1} of ${window.LEVELS.length}`;
     $('barfill').style.width = (100 * done / total) + '%';
     $('mis').textContent = done < total ? `Mission ${done + 1} of ${total}` : 'Missions complete';
   }
+  // Compass arrow target: the nearest entity that finishes an open mission and can be used now; the exit once all are done.
+  function missionTarget() {
+    const open = new Set(L.goals.filter(gl => !flags[gl.flag]).map(gl => gl.flag));
+    let best = null, bd = Infinity;
+    for (const e of ents) if (live(e) && e.flag && open.has(e.flag) && (!e.requires || flags[e.requires])) { const d = Math.hypot(e.x - P.x, e.y - P.y); if (d < bd) { bd = d; best = e; } }
+    return best || (open.size ? null : ents.find(e => e.kind === 'exit' && live(e)) || null);
+  }
   function stepPlay() {
     if (hit('start')) return openMenu();
     let mx = (down('right') ? 1 : 0) - (down('left') ? 1 : 0), my = (down('down') ? 1 : 0) - (down('up') ? 1 : 0);
+    if (has('dash') && hit('b') && P.dashCool === 0) { P.dash = 12; P.dashCool = 90; }   // Quick Dash badge
+    if (P.dash > 0) { P.dash--; if (!mx && !my) { mx = P.dx; my = P.dy; } }
+    if (P.dashCool > 0) P.dashCool--;
     if (mx || my) {
-      P.dx = mx; P.dy = my; const sp = mx && my ? 1.06 : 1.5;
+      P.dx = mx; P.dy = my; const sp = up('boots') * (mx && my ? .707 : 1) * (P.dash > 0 ? 2.2 : 1);
       if (!blocked(P.x + mx * sp, P.y)) P.x += mx * sp;
       if (!blocked(P.x, P.y + my * sp)) P.y += my * sp;
-      P.step++;
-    }
+      P.step++; P.still = 0;
+    } else if (has('rest') && P.hearts < up('heart') && ++P.still >= 360) { P.hearts++; P.still = 0; }   // Rest and Recover badge: a heart every 6 seconds
     if (P.inv > 0) P.inv--;
     if (P.cool > 0) P.cool--;
-    if ((hit('x') || hit('n3')) && P.cool === 0 && L.tool) { const m = Math.hypot(P.dx, P.dy) || 1; shots.push({ x: P.x, y: P.y - 4, vx: P.dx / m * 3.2, vy: P.dy / m * 3.2, life: 34 }); P.cool = 18; }
+    if ((hit('x') || hit('n3')) && P.cool === 0 && L.tool) {
+      const m = Math.hypot(P.dx, P.dy) || 1, a0 = Math.atan2(P.dy / m, P.dx / m);
+      for (const da of has('twin') ? [-.16, .16] : [0])
+        shots.push({ x: P.x, y: P.y - 4, vx: Math.cos(a0 + da) * 3.2, vy: Math.sin(a0 + da) * 3.2, life: up('reach'), pierce: has('pierce') ? 1 : 0, bounce: has('bank') ? 1 : 0, hit: [] });
+      P.cool = up('quick');
+    }
 
     for (const s of shots) {
+      if (has('seek')) {   // Seeker Toss badge: turn a little toward the nearest opponent within 3.5 tiles
+        let tgt = null, td = 56;
+        for (const e of ents) if (e.kind === 'enemy' && live(e) && e.state !== 'flee' && !s.hit.includes(e)) { const d = Math.hypot(e.x - s.x, e.y - s.y); if (d < td) { td = d; tgt = e; } }
+        if (tgt) { const a = Math.atan2(tgt.y - s.y, tgt.x - s.x); s.vx += (Math.cos(a) * 3.2 - s.vx) * .12; s.vy += (Math.sin(a) * 3.2 - s.vy) * .12; const k = 3.2 / (Math.hypot(s.vx, s.vy) || 1); s.vx *= k; s.vy *= k; }
+      }
       s.x += s.vx; s.y += s.vy; s.life--;
-      if (solidAt(s.x, s.y)) s.life = 0;
-      for (const e of ents) if (e.kind === 'enemy' && live(e) && e.state !== 'flee' && Math.hypot(e.x - s.x, e.y - s.y) < 9) { s.life = 0; e.hp--; e.stun = 14; if (e.hp <= 0) { e.state = 'flee'; e.t = 0; } }
+      if (solidAt(s.x, s.y)) {
+        if (s.bounce > 0) {   // Bank Shot badge: step back and reflect off the wall once
+          s.bounce--; s.x -= s.vx; s.y -= s.vy;
+          if (solidAt(s.x + s.vx, s.y)) s.vx = -s.vx; else s.vy = -s.vy;
+        } else s.life = 0;
+      }
+      const hits = ents.filter(e => e.kind === 'enemy' && live(e) && e.state !== 'flee' && !s.hit.includes(e) && Math.hypot(e.x - s.x, e.y - s.y) < up('wide'));
+      for (const e of hits) { s.hit.push(e); e.hp--; e.stun = up('stun'); if (e.hp <= 0) { e.state = 'flee'; e.t = 0; } }
+      if (hits.length) { if (s.pierce > 0) s.pierce--; else s.life = 0; }
     }
     shots = shots.filter(s => s.life > 0);
 
-    let near = null;
+    let near = null, nearD = has('voice') ? 32 : 22;
     for (const e of ents) {
       if (!live(e)) continue;
       const d = Math.hypot(e.x - P.x, e.y - P.y);
@@ -223,7 +278,7 @@
         if (e.stun > 0) { e.stun--; continue; }
         let vx = 0, vy = 0;
         if (e.state === 'flee') { const a = Math.atan2(e.y - P.y, e.x - P.x); vx = Math.cos(a) * 1.6; vy = Math.sin(a) * 1.6; if (e.t > 110) e.gone = true; }
-        else if (d < 80) { const a = Math.atan2(P.y - e.y, P.x - e.x); vx = Math.cos(a) * .8; vy = Math.sin(a) * .8; if (d < 10) hurt(e.x, e.y); }
+        else if (d < (has('quiet') ? 60 : 80)) { const a = Math.atan2(P.y - e.y, P.x - e.x); vx = Math.cos(a) * .8; vy = Math.sin(a) * .8; if (d < 10) hurt(e.x, e.y, e); }
         else { vx = Math.sin(e.t / 60) > 0 ? .5 : -.5; if (Math.abs(e.x + vx - e.hx) > 40) vx = 0; }
         if (!blocked(e.x + vx, e.y)) e.x += vx;
         if (!blocked(e.x, e.y + vy)) e.y += vy;
@@ -232,7 +287,7 @@
         const left = L.goals.filter(gl => !flags[gl.flag]);
         if (left.length) { P.y += 6; say(['Not yet. ' + left[0].text]); }
         else { Learn.completeLevel(L.id); say([...(story().outroPre || []), ...L.outro, ...(story().after || [])], openMenu); }
-      } else if ((e.kind === 'npc' || e.kind === 'barrier') && d < 22 && !(e.kind === 'barrier' && flags[e.requires])) near = e;
+      } else if ((e.kind === 'npc' || e.kind === 'barrier') && d < nearD && !(e.kind === 'barrier' && flags[e.requires])) { near = e; nearD = d; }
     }
     ents = ents.filter(e => !e.gone);
     if (near && hit('a') && mode === 'play') interact(near);
@@ -279,13 +334,47 @@
         (j.map(f => `<div class="card"><b>${esc(f.level)}</b><br>${esc(f.text)}<br><span class="src">${esc(f.src)}</span></div>`).join('') || 'No facts collected yet.');
       return;
     }
-    const items = [...window.LEVELS.map((l, i) => ({ text: `${l.title}${l.year ? '  ·  ' + l.year : ''}${Learn.levelDone(l.id) ? '  ✓' : ''}`, locked: !unlocked(i) })), { text: 'Progress report' }, { text: 'Field journal' }, { text: 'The story so far' }, { text: 'Restore progress from a backup file' }, { text: 'Voices: ' + (voiceOn() ? 'on' : 'off') }];
+    if (M.view === 'workbench') return renderWorkbench(el);
+    const items = [...window.LEVELS.map((l, i) => ({ text: `${l.title}${l.year ? '  ·  ' + l.year : ''}${Learn.levelDone(l.id) ? '  ✓' : ''}`, locked: !unlocked(i) })), { text: 'Progress report' }, { text: 'Field journal' }, { text: 'The story so far' }, { text: 'Restore progress from a backup file' }, { text: 'Voices: ' + (voiceOn() ? 'on' : 'off') },
+      benchOpen() ? { text: `Workbench  ·  ${Learn.stars().have} ★ to spend` } : { text: 'Workbench (closed during the Archive Trials)', locked: true }];
     M.n = items.length;
     el.innerHTML = '<h1>Study Game</h1><div class="sub">↑ ↓ choose · ✕ select · ▢ action · OPTIONS menu · F fullscreen</div>' +
       items.map((it, i) => `<div class="item${i === M.sel ? ' sel' : ''}${it.locked ? ' locked' : ''}">${it.locked ? '🔒 ' : ''}${esc(it.text)}</div>`).join('');
     const cur = el.children && el.children[M.sel + 2]; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
   }
+  // ---------- workbench: spend stars on upgrades; skill badges listed below ----------
+  const benchOpen = () => !(L && L.id === 'assessment');   // no spending in the Archive Trials
+  const pips = (k, max) => '●'.repeat(k) + '○'.repeat(max - k);
+  function renderWorkbench(el) {
+    const U = Learn.UPGRADES, B = Learn.BADGES, bank = Learn.stars().have;
+    const row = (i, inner) => `<div class="item wb${i === M.wsel ? ' sel' : ''}">${inner}</div>`;
+    el.innerHTML = `<h1>Workbench</h1><div class="sub">Star bank: <b class="wbstar">${bank} ★</b>   ·   ↑ ↓ choose · ✕ buy · ○ back</div>` +
+      (M.msg ? `<div class="wbmsg">${esc(M.msg)}</div>` : '') +
+      U.map((u, i) => {
+        const k = Learn.upLevel(u.id), max = u.price.length, p = Learn.upPrice(u.id);
+        const cost = p === null ? 'All done' : `${p} ★` + (p > bank ? `<span class="wbneed"> (need ${p - bank} more)</span>` : '');
+        return row(i, `<div class="wbtop"><b>${esc(u.name)}</b> <span class="wbpips">${pips(k, max)}</span><span class="wbcost">${cost}</span></div><div class="wbwhat">${esc(u.what)}</div>`);
+      }).join('') +
+      '<h2>Skill badges</h2><div class="sub">Reach "Strong" in a skill to earn its badge. A badge stays yours.</div>' +
+      B.map((b, j) => {
+        const on = Learn.hasBadge(b.id);
+        return row(U.length + j, `<div class="wbtop"><b>${on ? '🏅 ' : '🔒 '}${esc(b.name)}</b><span class="wbcost">${on ? 'Unlocked' : 'Locked'}</span></div><div class="wbwhat">${esc(b.what)}   Skill: ${esc(areaName(b.area))}</div>`);
+      }).join('');
+    const cur = el.querySelectorAll ? el.querySelectorAll('.wb')[M.wsel] : null; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
+  }
+  function stepWorkbench() {
+    const U = Learn.UPGRADES, n = U.length + Learn.BADGES.length;
+    if (hit('up')) { M.wsel = (M.wsel + n - 1) % n; M.msg = ''; renderMenu(); }
+    if (hit('down')) { M.wsel = (M.wsel + 1) % n; M.msg = ''; renderMenu(); }
+    if (hit('a') && M.wsel < U.length) {
+      const u = U[M.wsel], p = Learn.upPrice(u.id);
+      M.msg = p === null ? `${u.name} is already at the top level.` : Learn.buy(u.id) ? `You built ${u.name} level ${Learn.upLevel(u.id)}!` : `${u.name} costs ${p} ★. Earn ${p - Learn.stars().have} more by finishing stages.`;
+      renderMenu();
+    }
+    if (hit('b') || hit('start')) { M.view = 'main'; M.msg = ''; renderMenu(); }
+  }
   function stepMenu() {
+    if (M.view === 'workbench') return stepWorkbench();
     if (M.view !== 'main') {
       const el = $('menu');
       if (hit('up')) el.scrollTop -= 90; if (hit('down')) el.scrollTop += 90;
@@ -306,6 +395,9 @@
         inp.click();
       }
       else if (M.sel === n + 4) { Learn.setSetting('voices', !voiceOn()); renderMenu(); }
+      else if (M.sel === n + 5) {
+        if (benchOpen()) { const nb = Learn.checkBadges(); M.view = 'workbench'; M.wsel = 0; M.msg = nb.map(b => `New badge: ${b.name}! ${b.what}`).join('  '); renderMenu(); }
+      }
       else if (unlocked(M.sel)) { $('menu').style.display = 'none'; loadLevel(M.sel); }
     }
   }
@@ -319,5 +411,6 @@
   }
   const jump = new URLSearchParams(location.search).get('level');
   if (jump !== null && window.LEVELS[+jump]) loadLevel(+jump); else openMenu();
+  if (jump === null && new URLSearchParams(location.search).get('view') === 'workbench') { M.sel = window.LEVELS.length + 5; pressed.a = true; stepMenu(); delete pressed.a; }   // ?view=workbench opens the Workbench
   loop();
 })();

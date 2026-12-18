@@ -4,8 +4,13 @@
   // The save key never changes between game versions. migrate() adds any field a newer version needs and keeps
   // everything already stored, so updating the game files does not lose progress or the answer log.
   const KEY = 'studygame_save_v1';
-  const fresh = () => ({ v: 2, tick: 0, skills: {}, recent: [], levels: {}, journal: [], log: [], progress: {}, flagged: [], recentAreas: [], notes: [], settings: {} });
-  const migrate = s => { const f = fresh(); for (const k in f) if (s[k] == null) s[k] = f[k]; s.v = 2; return s; };
+  const fresh = () => ({ v: 2, tick: 0, skills: {}, recent: [], levels: {}, journal: [], log: [], progress: {}, flagged: [], recentAreas: [], notes: [], settings: {},
+    stars: { earned: 0, spent: 0 }, upgrades: {}, badges: {} });
+  const migrate = s => {
+    const f = fresh(); for (const k in f) if (s[k] == null) s[k] = f[k];
+    for (const k of ['stars', 'upgrades', 'badges']) if (typeof s[k] !== 'object' || Array.isArray(s[k])) s[k] = f[k];   // older saves start with no stars
+    s.v = 2; return s;
+  };
   const SESSION = Date.now();
   let S;
   try {
@@ -82,6 +87,31 @@
     { id: 'evidence', subject: 'ela', name: 'Reading: evidence, purpose and text structure', ga: 'Texts: Context, Structure & Style, Research & Analysis (3.T.C, 3.T.SS, 3.T.RA, 3.P)', star: "Understanding Author's Craft; Analyzing Argument and Evaluating Text", match: ['T.RA', 'T.C', 'T.SS', 'P.'] },
     { id: 'vocabulary', subject: 'ela', name: 'Vocabulary', ga: 'Language: Vocabulary (3.L.V)', star: 'Word Knowledge and Skills', match: ['L.V'], legacy: ['vocabulary_in_context'] },
     { id: 'grammar', subject: 'ela', name: 'Grammar and conventions', ga: 'Language: Grammar & Conventions (3.L.GC)', star: '', match: ['L.GC'], legacy: ['plural_nouns'] },
+  ];
+  // Workbench upgrades, bought with stars. vals[k] is the number the game uses at level k (vals[0] is the starting value);
+  // price[k] is the cost of going from level k to k + 1. None of these touches questions or scoring.
+  const UPGRADES = [
+    { id: 'reach', name: 'Reach', what: 'Your toss flies farther.', vals: [34, 44, 54, 64], price: [5, 9, 14] },
+    { id: 'quick', name: 'Quick hands', what: 'You can toss again sooner.', vals: [18, 14, 11, 8], price: [5, 9, 14] },
+    { id: 'wide', name: 'Wide pulse', what: 'Your toss reaches opponents in a wider circle.', vals: [9, 14, 20], price: [7, 12] },
+    { id: 'stun', name: 'Long stun', what: 'Opponents stay frozen longer after a toss.', vals: [14, 30, 50], price: [5, 9] },
+    { id: 'heart', name: 'Extra heart', what: 'One more heart to start with.', vals: [3, 4, 5], price: [8, 14] },
+    { id: 'boots', name: 'Swift boots', what: 'You walk faster.', vals: [1.5, 1.75, 2], price: [6, 11] },
+    { id: 'compass', name: 'Compass arrow', what: 'An arrow at the top of the screen points to the nearest mission.', vals: [0, 1], price: [6] },
+    { id: 'shield', name: 'Shield', what: 'After a bump, you stay safe for longer.', vals: [90, 140, 200], price: [5, 9] },
+  ];
+  // Skill badges: reaching "Strong" in a grade 3 skill area unlocks its badge for good. Each grants one ability (engine.js).
+  const BADGES = [
+    { id: 'twin', area: 'place_value', name: 'Twin Toss', what: 'Each toss splits in two.' },
+    { id: 'rest', area: 'add_subtract', name: 'Rest and Recover', what: 'Stand still and your hearts slowly fill back up.' },
+    { id: 'pierce', area: 'multiply_divide', name: 'Piercing Toss', what: 'Your toss passes through the first opponent and keeps going.' },
+    { id: 'dash', area: 'fractions', name: 'Quick Dash', what: 'Press ○ (or K) for a short burst of speed.' },
+    { id: 'quiet', area: 'measurement', name: 'Quiet Steps', what: 'Opponents notice you only when you are closer.' },
+    { id: 'bank', area: 'geometry', name: 'Bank Shot', what: 'Your toss bounces off one wall.' },
+    { id: 'mission', area: 'reading', name: 'Mission Heart', what: 'Finishing a mission gives back one heart.' },
+    { id: 'seek', area: 'evidence', name: 'Seeker Toss', what: 'Your toss curves toward a nearby opponent.' },
+    { id: 'bounce', area: 'vocabulary', name: 'Bounce Back', what: 'An opponent that bumps you is frozen for a moment.' },
+    { id: 'voice', area: 'grammar', name: 'Friendly Voice', what: 'You can talk to people from a little farther away.' },
   ];
   const areaOf = skill => { const k = String(skill).replace(/^\d\./, ''); return AREAS.find(a => a.match.some(m => k.startsWith(m)) || (a.gen || []).includes(skill) || (a.legacy || []).includes(skill)) || null; };
   const areaId = skill => (areaOf(skill) || {}).id;
@@ -199,6 +229,26 @@
       if (!d || typeof d.skills !== 'object' || !Array.isArray(d.log)) return false;
       delete d.exported; delete d.areas;
       S = migrate(d); save(); return true;
+    },
+    // ---- stars, upgrades and badges (S.stars, S.upgrades, S.badges) ----
+    UPGRADES, BADGES,
+    stars() { const e = +S.stars.earned || 0, s = +S.stars.spent || 0; return { earned: e, spent: s, have: e - s }; },
+    awardStars(n) { S.stars.earned = (+S.stars.earned || 0) + Math.max(0, n | 0); save(); return Learn.stars().have; },
+    upLevel(id) { const u = UPGRADES.find(x => x.id === id); return u ? Math.max(0, Math.min(u.price.length, S.upgrades[id] | 0)) : 0; },
+    up(id) { const u = UPGRADES.find(x => x.id === id); return u ? u.vals[Learn.upLevel(id)] : 0; },
+    upPrice(id) { const u = UPGRADES.find(x => x.id === id), k = Learn.upLevel(id); return u && k < u.price.length ? u.price[k] : null; },
+    buy(id) {
+      const p = Learn.upPrice(id);
+      if (p === null || Learn.stars().have < p) return false;
+      S.upgrades[id] = Learn.upLevel(id) + 1; S.stars.spent = (+S.stars.spent || 0) + p; save(); return true;
+    },
+    hasBadge(id) { return !!S.badges[id]; },
+    // Unlocks the badge of every area now rated Strong. Returns the badges unlocked by this call (to announce once).
+    checkBadges() {
+      const got = BADGES.filter(b => !S.badges[b.id] && areaStats(b.area).rating === 3);
+      for (const b of got) S.badges[b.id] = Date.now();
+      if (got.length) save();
+      return got;
     },
     levelDone(id) { return !!S.levels[id]; },
     completeLevel(id) { S.levels[id] = true; delete S.progress[id]; save(); },

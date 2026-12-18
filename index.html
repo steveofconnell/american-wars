@@ -35,6 +35,15 @@
   #menu h2 { font-size: 3.4vh; color: #ffd76a; margin: 3vh 0 1vh; }
   #menu .card { font-size: 2.6vh; padding: 1.2vh 1vw; border-bottom: 1px solid #34405f; }
   #menu .src { color: #9fb4d8; font-size: 2vh; }
+  #menu .item.wb { padding: 1vh 1.5vw; margin-bottom: .4vh; }
+  #menu .wbtop { display: flex; align-items: baseline; gap: 1.5vw; }
+  #menu .wbpips { color: #ffd76a; letter-spacing: .3vw; }
+  #menu .wbcost { margin-left: auto; color: #ffe9a8; white-space: nowrap; }
+  #menu .wbneed { color: #9fb4d8; font-size: 2.4vh; }
+  #menu .wbwhat { font-size: 2.6vh; color: #c8d4ec; }
+  #menu .wbstar { color: #ffd76a; font-size: 3vh; }
+  #menu .wbmsg { font-size: 3vh; color: #6fe08a; margin-bottom: 1.5vh; }
+  #compass { display: none; margin-top: .6vh; color: #ffd76a; font-size: 3.2vh; }
   #hud { position: absolute; left: 2vw; top: 2vh; font-size: 2.8vh; text-shadow: 0 0 .6vh #000, 0 0 .6vh #000; display: none; }
   #hud .obj { color: #ffe9a8; }
   #prog { position: absolute; right: 2vw; top: 2vh; width: 26vw; font-size: 2.6vh; text-align: right; text-shadow: 0 0 .6vh #000, 0 0 .6vh #000; display: none; }
@@ -44,7 +53,7 @@
 </head>
 <body>
 <div id="stage"><canvas id="c"></canvas></div>
-<div id="hud"><div id="hearts"></div><div class="obj" id="obj"></div></div>
+<div id="hud"><div id="hearts"></div><div class="obj" id="obj"></div><div id="compass"></div></div>
 <div id="prog"><div id="lvl"></div><div id="bar"><div id="barfill"></div></div><div id="mis"></div></div>
 <div id="dialog" class="panel"><div class="who" id="dwho"></div><div id="dtext"></div><div class="hint">✕ / Enter</div></div>
 <div id="quiz" class="panel"></div>
