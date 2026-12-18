@@ -287,7 +287,7 @@
 
   // ---------- shared round loop ----------
   function newRound(K, k) {
-    K.k = k; K.r = K.T.make(k, K.lvl, K.spec); K.phase = 'plan'; K.t = 0; K.out = null; K.tries = 0; K.hint = false; K.msg = null;
+    K.k = k; K.r = K.T.make(k, K.lvl, K.spec); K.phase = 'plan'; K.t = 0; K.out = null; K.tries = 0; K.hint = false; K.msg = null; K.shownAt = Date.now();
   }
   function start(spec, ctx, opts) {
     const T = TYPES[spec.type]; if (!T) return null;
@@ -305,7 +305,7 @@
       const q = { id: null, war: K.ctx.war || null, subject: 'math', skill: r.skill, label: r.label, diff: K.lvl(r.skill), fiction: true, mode: 'action',
         prompt: r.prompt, choices: out.ok ? [out.chosen] : [out.chosen, out.answer], answer: out.ok ? 0 : 1 };
       K.log.push({ round: K.k, skill: r.skill, ok: out.ok });
-      if (!K.preview && K.ctx.record) K.ctx.record(q, out.ok, 0);
+      if (!K.preview && K.ctx.record) K.ctx.record(q, out.ok, 0, { ms: Date.now() - K.shownAt });
     }
     K.phase = 'run'; K.t = 0;
   }

@@ -57,7 +57,7 @@
   function build(L, map, ents) {
     const th = Object.assign({ sky: 0x9fd0ef, grass: 0x5a9a44, dirt: 0xa58454, road: 0xc0aa80, floor: 0x9a8466, wall: 0x7a5a3c, leaf: 0x2f7332, sand: 0xd9c48e, snow: 0xf2f4f8, paved: 0x8c8e92, mud: 0x6e5a40, house: 0xb9a48a, roof: 0x7a3f32, rock: 0x8c8c86, water: 0x3f86c4, sun: 0xfff2d6 }, L.theme);
     scene = new THREE.Scene(); scene.background = new THREE.Color(th.sky); scene.fog = new THREE.Fog(th.sky, 20, 48);
-    meshes = new Map(); shotPool = []; clouds = []; player2M = null;
+    meshes = new Map(); shotPool = []; clouds = []; player2M = null; markPool = { lamp: [], rope: [], beacon: [], ring: [] };
     scene.add(new THREE.HemisphereLight(0xdfeeff, 0x566a3a, .6));
     sun = new THREE.DirectionalLight(th.sun, 1.05); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 60 }); sun.shadow.bias = -.0005;
@@ -113,7 +113,7 @@
       let m;
       if (e.kind === 'npc' || e.kind === 'enemy') m = person(e.look);
       else if (e.kind === 'item') { m = new THREE.Mesh(new THREE.OctahedronGeometry(.22), mat(0xffd24a, { emissive: 0x7a5a00, roughness: .3, metalness: .6 })); m.castShadow = true; }
-      else if (e.kind === 'barrier') { m = new THREE.Group(); for (const y of [.3, .65]) { const b = new THREE.Mesh(new THREE.BoxGeometry(1, .12, .1), mat(0x6e5234)); b.position.y = y; b.castShadow = true; m.add(b); } const k = new THREE.Mesh(new THREE.BoxGeometry(.2, .25, .14), mat(0xcc3333)); k.position.y = .48; m.add(k); m.rotation.y = Math.PI / 2; }
+      else if (e.kind === 'barrier') { m = new THREE.Group(); for (const y of [.3, .65]) { const b = new THREE.Mesh(new THREE.BoxGeometry(1, .12, .1), mat(e.needs ? 0x2d3a6a : 0x6e5234)); b.position.y = y; b.castShadow = true; m.add(b); } const k = new THREE.Mesh(new THREE.BoxGeometry(.2, .25, .14), mat(0xcc3333)); k.position.y = .48; m.add(k); m.rotation.y = Math.PI / 2; }
       else if (e.kind === 'exit') { m = new THREE.Mesh(new THREE.TorusGeometry(.4, .07, 8, 20), mat(0xffffff, { emissive: 0xffd76a })); }
       if (m) { m.position.set(e.x / T, 0, e.y / T); scene.add(m); meshes.set(e, m); }
     }
@@ -121,29 +121,53 @@
     camera.position.set(0, -100, 0);
   }
 
+  // Gear marks (engine.js): lanterns, a rope, a waypoint beacon and the Spyglass rings. A small pool of meshes is reused, one per kind.
+  let markPool = { lamp: [], rope: [], beacon: [], ring: [] };
+  function markMesh(type) {
+    if (type === 'lamp') { const g = new THREE.Group(), post = new THREE.Mesh(new THREE.CylinderGeometry(.04, .05, .5, 6), mat(0x4a3a2a)), bulb = new THREE.Mesh(new THREE.SphereGeometry(.14, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe9a0 }));
+      post.position.y = .25; bulb.position.y = .6; const halo = new THREE.Mesh(new THREE.CircleGeometry(1.4, 24), new THREE.MeshBasicMaterial({ color: 0xffd76a, transparent: true, opacity: .22, depthWrite: false })); halo.rotation.x = -Math.PI / 2; halo.position.y = .04; g.add(post, bulb, halo); return g; }
+    if (type === 'rope') return new THREE.Mesh(new THREE.BoxGeometry(1, .04, .05), mat(0xc8a064));
+    if (type === 'beacon') { const g = new THREE.Group(), c = new THREE.Mesh(new THREE.ConeGeometry(.16, .9, 6), new THREE.MeshBasicMaterial({ color: 0x4aa8ff })); c.position.y = .45; g.add(c); return g; }
+    const r = new THREE.Mesh(new THREE.RingGeometry(.96, 1, 48), new THREE.MeshBasicMaterial({ color: 0xff6a5a, transparent: true, opacity: .8, side: THREE.DoubleSide })); r.rotation.x = -Math.PI / 2; r.position.y = .05; return r;
+  }
+  function drawMarks(marks, t) {
+    const used = { lamp: 0, rope: 0, beacon: 0, ring: 0 };
+    for (const k of marks) {
+      const pool = markPool[k.type]; if (!pool) continue;
+      let m = pool[used[k.type]++]; if (!m) { m = markMesh(k.type); scene.add(m); pool.push(m); }
+      m.visible = true;
+      if (k.type === 'rope') { const dx = (k.x2 - k.x) / T, dz = (k.y2 - k.y) / T, len = Math.hypot(dx, dz); m.scale.x = len; m.position.set((k.x + k.x2) / 2 / T, .3, (k.y + k.y2) / 2 / T); m.rotation.y = -Math.atan2(dz, dx); }
+      else if (k.type === 'ring') { const r = k.r / T; m.scale.set(r, r, 1); m.position.set(k.x / T, .05, k.y / T); }
+      else { m.position.set(k.x / T, k.type === 'beacon' ? Math.sin(t * 3) * .05 : 0, k.y / T); if (k.type === 'lamp') m.children[2].material.opacity = .16 + Math.sin(t * 5) * .04; }
+    }
+    for (const type in markPool) for (let i = used[type]; i < markPool[type].length; i++) markPool[type][i].visible = false;
+  }
+  function setLook(look) { if (!scene || !playerM) return; scene.remove(playerM); playerM = person(look); scene.add(playerM); }
+
   function draw(st) {
     if (!scene) return;
     fit();
     const { P, ents, shots, flags, frame } = st, px = P.x / T, pz = P.y / T, t = frame / 60, fx = (st.focus || P).x / T, fz = (st.focus || P).y / T;
-    animate(playerM, px, pz, P.dx, P.dy); playerM.visible = !(P.inv > 0 && (frame >> 2) % 2);
+    animate(playerM, px, pz, P.dx, P.dy); if (P.hop) playerM.position.y += Math.sin(Math.min(1, P.hop.t / 14) * Math.PI) * .45; playerM.visible = !(P.inv > 0 && (frame >> 2) % 2);
     // Player 2 (co-op): the same model in another coat, built when it joins and removed when it leaves.
     const P2 = st.P2;
     if (P2 && !player2M) { player2M = person(P2.look); scene.add(player2M); }
     if (!P2 && player2M) { scene.remove(player2M); player2M = null; }
-    if (P2) { animate(player2M, P2.x / T, P2.y / T, P2.dx, P2.dy); player2M.visible = P2.out === 0 && !(P2.inv > 0 && (frame >> 2) % 2); }
+    if (P2) { animate(player2M, P2.x / T, P2.y / T, P2.dx, P2.dy); if (P2.hop) player2M.position.y += Math.sin(Math.min(1, P2.hop.t / 14) * Math.PI) * .45; player2M.visible = P2.out === 0 && !(P2.inv > 0 && (frame >> 2) % 2); }
     for (const [e, m] of meshes) {
       if (!ents.includes(e)) { scene.remove(m); meshes.delete(e); continue; }
       m.visible = !e.appears || !!flags[e.appears]; if (!m.visible) continue;
-      if (e.kind === 'enemy') { animate(m, e.x / T, e.y / T); m.flag.visible = e.state === 'flee'; }
+      if (e.kind === 'enemy') { animate(m, e.x / T, e.y / T); m.flag.visible = e.state === 'flee'; if (window.Arms) Arms.pose(e, m); }   // weapons: cartoon exit, sleeper's tilt
       else if (e.kind === 'npc') { if (st.near === e) animate(m, e.x / T, e.y / T, px - e.x / T, pz - e.y / T); }
       else if (e.kind === 'item') { m.visible = !flags[e.flag]; m.rotation.y = t * 2; m.position.y = .5 + Math.sin(t * 3) * .08; }
-      else if (e.kind === 'barrier') m.visible = !flags[e.requires];
+      else if (e.kind === 'barrier') m.visible = !(flags[e.requires] || e.open);
       else if (e.kind === 'exit') { m.rotation.y = t * 1.5; m.position.y = .6; }
     }
     marker.visible = !!st.near && st.near.kind === 'npc';
     if (marker.visible) marker.position.set(st.near.x / T, 1.5 + Math.sin(t * 4) * .05, st.near.y / T);
     while (shotPool.length < shots.length) { const s = new THREE.Mesh(new THREE.SphereGeometry(.2, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe066 })); s.castShadow = true; scene.add(s); shotPool.push(s); }
-    shotPool.forEach((s, i) => { s.visible = i < shots.length; if (s.visible) s.position.set(shots[i].x / T, .6, shots[i].y / T + .25); });
+    shotPool.forEach((s, i) => { s.visible = i < shots.length; if (s.visible) { s.position.set(shots[i].x / T, .6, shots[i].y / T + .25); if (st.pulse) s.material.color.setHex(st.pulse); } });
+    drawMarks(st.marks || [], t);
 
     const pos = water.geometry.attributes.position;
     for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * 1.7 + t * 1.6) * .03 + Math.cos(pos.getY(i) * 2.1 + t * 1.2) * .03);
@@ -154,7 +178,8 @@
     if (camera.position.y < 0) camera.position.copy(want); else camera.position.lerp(want, .08);
     camera.lookAt(camera.position.x, .6, camera.position.z - 7.2);
     sun.target.position.set(fx, 0, fz); sun.position.set(fx + 9, 16, fz + 6);
+    if (window.Arms) Arms.draw(THREE, scene, st);   // weapon shots, markers, clouds, paper and puffs (js/arms.js)
     renderer.render(scene, camera);
   }
-  window.R3D = { build, draw };
+  window.R3D = { build, draw, setLook };
 })();

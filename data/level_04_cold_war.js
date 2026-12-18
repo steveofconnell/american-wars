@@ -30,10 +30,10 @@ window.LEVELS.push({
     'T....h......C.F..PPPPPPPPPPPPP.T........SS...MMMMMMMMMMMMMMMMM.T',
     'T...........C.F................T.....S.......MMCCMMMMMMMMMMMMM.T',
     'T........e....F....c.$...j.....T.........z...MMMMMMMMMMMMMMMMM.T',
-    'T....l........F..PPPPPPPPPPPPP.T.T...........MMMMMMMMMMMMMMMMM.T',
-    'T.............F..PPPPPPPPPPPPP.T.....T....T....................T',
-    'T.............F................T..T.....T......................T',
-    'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT33TTTTTTTTT',
+    'T....l........F..PPPPPPPPP##I##T.T...........MMMMMMMMMMMMMMMMM.T',
+    'T.............F..PPPPPPPPP#___#T.....T....T....................T',
+    'T.............F...........#_O_#T..T.....T......................T',
+    'TTTTTTTTTTTTTTTTTTTTTTTTTT#####TTTTTTTTTTTTTTTTTTTTTT33TTTTTTTTT',
     'T~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~BB~~~~~~~~T',
     'T~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~BB~~~~~~~~T',
     'T~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~BB~~~~~~~~T',
@@ -82,6 +82,11 @@ window.LEVELS.push({
     { quote: 'clay_04' },
   ],
   ents: {
+    // Side room (optional): behind a tool barrier. It holds a keepsake and a fact card and no money; nothing in the story needs it.
+    'I': { kind: 'barrier', needs: 'lantern', ground: '_', locked: ["It is too dark to see inside. A lantern would help."] },
+    'O': { kind: 'item', room: true, flag: 'shelter_cans', ground: '_',
+    lines: ["A plain shelter room with a shelf of cans and a jug of water. A paper sign on the wall says, KEEP THE DOOR CLOSED."],
+    fact: { id: 'cw_043', src: 'https://unwritten-record.blogs.archives.gov/2020/04/23/duck-and-cover-in-the-family-fallout-shelter-civil-defense-preparedness-in-the-cold-war-era', text: "Fallout shelter: a protected room stocked with supplies, meant to keep people safe after a nuclear explosion. Public shelters were supposed to hold a two-week supply of water." } },
     // Writing desk (js/writing.js). The Airlift Clerk is made up. The letter goes to a real person, Lieutenant Halvorsen, and he never replies in the game.
     $: { kind: 'npc', name: 'Airlift Clerk', look: { coat: '#6a6a58', trim: '#e8e0d0', hat: '#3a3a30', pants: '#4a4a40', skin: '#e0b48c' },
       lines: [{ who: 'Airlift Clerk', text: 'This is the mail desk at the airfield. Use the keyboard.' }],

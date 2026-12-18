@@ -18,6 +18,8 @@ window.LEVELS.push({
     leaf: 0x2f5a3a, sand: 0xcfc4a0, snow: 0xf2f5f8, paved: 0xa8a8a2, mud: 0x6e6250, house: 0x9a9488,
     roof: 0x5a5f66, rock: 0x8a8a86, water: 0x4f6f86, sun: 0xf0f0e6,
   },
+  // The mud flats east of Lieutenant Moss slow the player to 65 percent of walking speed. Winter Boots remove it. Snow does not slow here.
+  slow: { M: .65 },
   map: [
     'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
     'T~~~~A................R~~~~~~~~~~~~~~~~~~~~~RTTwwwwwwwTwwwwwwwwwwwwT',

@@ -34,13 +34,15 @@
     // Top right: Valley Forge, Pennsylvania (log huts on snow, Valley Creek, the Oneida camp beyond it).
     // Bottom right: Kettle Creek, Georgia (swamp and cane, the rocky hill inside the creek bend).
     // Bottom left: Yorktown, Virginia (the town on the York River, the British line, two allied trenches, the Moore House).
+    // Mud slows the player to 65 percent of walking speed (Winter Boots remove it, from the Korean War chapter). The swamp at Kettle Creek is the only mud.
+    slow: { M: .65 },
     map: [
       'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
       'T..........~~....................TTwwwwwwwwwwwwwwwwwTTTTw~~........T',
-      'T..RRRRRR..~~.TT......TT.......T.TTwwHHwwHHwwHHwwwwwTTTTw~~..A..A..T',
-      'T..RRRRRR..~~.TT.........HHHHH...TTwwHHwwHHwwHHwwTwwwwwww~~........T',
-      'T.R......R.~~.....T......HHHHH...TTwwwwwwwwwwwwwwwwwwwTww~~...o....T',
-      'T..........~~............HHHHH...TTwwwwwwwwwwwwwwwwwwwwww~~........T',
+      'T..RRRRRR..~~.TT.#####TT.......T.TTwwHHwwHHwwHHwwwwwTTTTw~~..A..A..T',
+      'T..RRRRRR..~~.TT.#_O_#...HHHHH...TTwwHHwwHHwwHHwwTwwwwwww~~........T',
+      'T.R......R.~~....#___#...HHHHH...TTwwwwwwwwwwwwwwwwwwwTww~~...o....T',
+      'T..........~~....##I##...HHHHH...TTwwwwwwwwwwwwwwwwwwwwww~~........T',
       'T..........~~...T.....T........T.TTwwwwHHwwHHwwdwwww=====BB.....f..T',
       'T......c...~~..............a.....TTwwwwHHwwHHwwwwwww=====BB........T',
       'T..........~~..........e....@....TTwwwwwwwwwwwwwwwww==www~~........T',
@@ -107,6 +109,11 @@
       { quote: 'washington_04', note: 'This is part of a longer sentence.' },
     ],
     ents: {
+      // Side room (optional): a cellar behind a tool barrier. It holds a keepsake and a fact card and no money; nothing in the story needs it.
+      'I': { kind: 'barrier', needs: 'lantern', ground: '_', locked: ["It is too dark to see inside. A lantern would help."] },
+      'O': { kind: 'item', room: true, flag: 'cellar_lantern', ground: '_',
+      lines: ["A small cellar. On a shelf sits a dented tin lantern with a cracked glass. Someone left it here for the next scout."],
+      fact: { id: 'rw102', src: 'https://www.nps.gov/york/learn/historyculture/history-of-the-siege.htm', text: "At Yorktown the Americans and French began their second trench, 400 yards from the British, during the night of October 11, 1781." } },
     // Writing desks (js/writing.js). the Camp Clerk holds a loose page with Colonel McIntosh's documented answer (rw77); the Report Clerk takes the scout's report.
     $: { kind: 'npc', name: 'Camp Clerk', look: { coat: '#4a3b2c', trim: '#d9c28a', hat: '#2a2320', pants: '#5a4a3a', skin: '#e0b48c' },
       lines: [{ who: 'Camp Clerk', text: 'A page has come loose from the camp book. Copy its line into your field journal, just as it is written.' }],

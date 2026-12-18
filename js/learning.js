@@ -4,12 +4,53 @@
   // The save key never changes between game versions. migrate() adds any field a newer version needs and keeps
   // everything already stored, so updating the game files does not lose progress or the answer log.
   const KEY = 'studygame_save_v1';
+  // Money. The wallet is a map from the value of a piece in cents to how many of that piece are held, so a new
+  // denomination ($50, $100) is one more entry in DENOMS and needs no change to saved data. All money is whole cents.
+  const DENOMS = [1, 5, 10, 25, 50, 100, 200, 500, 1000, 2000];
+  const DESC = () => [...DENOMS].sort((a, b) => b - a);
+  const freshMoney = stamp => ({ earnedCents: 0, spentCents: 0, byArea: {}, bySource: {}, adjust: [], purchases: [], counting: [], opening: null, migrated: stamp ? Date.now() : 0 });
+  // Adds cents to a wallet as the fewest pieces (largest first).
+  function give(w, cents) { for (const d of DESC()) { const n = Math.floor(cents / d); if (n > 0) { w[d] = (w[d] || 0) + n; cents -= n * d; } } return w; }
+  const cleanWallet = w => { const o = {}; if (w && typeof w === 'object' && !Array.isArray(w)) for (const k in w) { const v = +k, n = Math.floor(+w[k]); if (Number.isInteger(v) && v > 0 && n > 0) o[v] = n; } return o; };
+  const wTotal = w => Object.keys(w).reduce((a, k) => a + (+k) * (w[k] | 0), 0);
+  const takeFrom = (w, used) => { for (const k in used) { w[k] = (w[k] || 0) - used[k]; if (w[k] <= 0) delete w[k]; } };
+  // The pieces to pay a price from a wallet: exactly the price if the wallet allows it, otherwise the smallest total that
+  // covers it (the game gives the change back). Among sets with the same total, the fewest pieces. Null if the wallet is short.
+  function plan(price, w) {
+    price = Math.round(price);
+    const total = wTotal(w); if (price <= 0 || total < price) return null;
+    const ds = Object.keys(w).map(Number).filter(d => w[d] > 0).sort((a, b) => b - a), cap = Math.min(total, price + ds[0]);
+    let prev = new Array(cap + 1).fill(Infinity); prev[0] = 0; const pick = [];
+    for (const d of ds) {
+      const cur = new Array(cap + 1).fill(Infinity), ch = new Array(cap + 1).fill(0);
+      for (let s = 0; s <= cap; s++) for (let k = 0; k <= w[d] && k * d <= s; k++) { const v = prev[s - k * d] + k; if (v < cur[s]) { cur[s] = v; ch[s] = k; } }
+      pick.push(ch); prev = cur;
+    }
+    let s = price; while (s <= cap && prev[s] === Infinity) s++;
+    if (s > cap) return null;
+    const used = {}, paid = s;
+    for (let i = ds.length - 1; i >= 0; i--) { const k = pick[i][s]; if (k) used[ds[i]] = k; s -= k * ds[i]; }
+    return { used, paid, change: paid - price };
+  }
   const fresh = () => ({ v: 2, tick: 0, skills: {}, recent: [], levels: {}, journal: [], log: [], progress: {}, flagged: [], recentAreas: [], notes: [], settings: {},
     stars: { earned: 0, spent: 0 }, upgrades: {}, badges: {}, codename: null, parentNotes: [], letterCount: {}, grade4: null,
-    writing: [], writeLevel: 1, writeLevelSince: 0, writeDrafts: {} });
+    writing: [], writeLevel: 1, writeLevelSince: 0, writeDrafts: {}, wallet: {}, money: freshMoney(true) });
   const migrate = s => {
+    const hadMoney = !!s.money && typeof s.money === 'object' && !Array.isArray(s.money);   // saves from before the dollars have no money record
     const f = fresh(); for (const k in f) if (s[k] == null) s[k] = f[k];
     for (const k of ['stars', 'upgrades', 'badges', 'letterCount']) if (typeof s[k] !== 'object' || Array.isArray(s[k])) s[k] = f[k];   // older saves start with no stars
+    // Dollars. A save with no money record gets its unspent stars (earned minus spent) as $0.25 each, once. Upgrades already bought stay bought and S.stars is not touched.
+    if (!hadMoney) {
+      const unspent = Math.max(0, (+s.stars.earned || 0) - (+s.stars.spent || 0)), cents = Math.round(unspent * 25);
+      s.wallet = {}; give(s.wallet, cents); s.money = freshMoney(true); s.money.opening = { source: 'star_conversion', stars: unspent, cents, t: Date.now() };
+    } else {
+      s.wallet = cleanWallet(s.wallet);
+      const m = s.money, d = freshMoney(false);
+      for (const k of ['earnedCents', 'spentCents']) m[k] = Math.max(0, Math.round(+m[k] || 0));
+      for (const k of ['byArea', 'bySource']) if (!m[k] || typeof m[k] !== 'object' || Array.isArray(m[k])) m[k] = d[k];
+      for (const k of ['adjust', 'purchases', 'counting']) m[k] = Array.isArray(m[k]) ? m[k].filter(x => x && typeof x === 'object') : [];
+      if (typeof m.migrated !== 'number') m.migrated = Date.now();
+    }
     // Codename and parent letters (added later): older saves have none, and anything malformed is dropped.
     if (!Array.isArray(s.parentNotes)) s.parentNotes = [];
     s.parentNotes = s.parentNotes.filter(n => n && typeof n.text === 'string');
@@ -99,17 +140,59 @@
     { id: 'vocabulary', short: 'Vocabulary', subject: 'ela', name: 'Vocabulary', ga: 'Language: Vocabulary (3.L.V)', star: 'Word Knowledge and Skills', match: ['L.V'], legacy: ['vocabulary_in_context'] },
     { id: 'grammar', short: 'Grammar', subject: 'ela', name: 'Grammar and conventions', ga: 'Language: Grammar & Conventions (3.L.GC)', star: '', match: ['L.GC'], legacy: ['plural_nouns'] },
   ];
-  // Workbench upgrades, bought with stars. vals[k] is the number the game uses at level k (vals[0] is the starting value);
-  // price[k] is the cost of going from level k to k + 1. None of these touches questions or scoring.
+  // Workbench upgrades, bought with dollars. vals[k] is the number the game uses at level k (vals[0] is the starting value);
+  // price[k] is the cost in cents of going from level k to k + 1 (the old star price times 25). None of these touches questions or scoring.
   const UPGRADES = [
-    { id: 'reach', name: 'Reach', what: 'Your toss flies farther.', vals: [34, 44, 54, 64], price: [5, 9, 14] },
-    { id: 'quick', name: 'Quick hands', what: 'You can toss again sooner.', vals: [18, 14, 11, 8], price: [5, 9, 14] },
-    { id: 'wide', name: 'Wide pulse', what: 'Your toss reaches opponents in a wider circle.', vals: [9, 14, 20], price: [7, 12] },
-    { id: 'stun', name: 'Long stun', what: 'Opponents stay frozen longer after a toss.', vals: [14, 30, 50], price: [5, 9] },
-    { id: 'heart', name: 'Extra heart', what: 'One more heart to start with.', vals: [3, 4, 5], price: [8, 14] },
-    { id: 'boots', name: 'Swift boots', what: 'You walk faster.', vals: [1.5, 1.75, 2], price: [6, 11] },
-    { id: 'compass', name: 'Compass arrow', what: 'An arrow at the top of the screen points to the nearest mission.', vals: [0, 1], price: [6] },
-    { id: 'shield', name: 'Shield', what: 'After a bump, you stay safe for longer.', vals: [90, 140, 200], price: [5, 9] },
+    { id: 'reach', name: 'Reach', what: 'Your toss flies farther.', vals: [34, 44, 54, 64], price: [125, 225, 350] },
+    { id: 'quick', name: 'Quick hands', what: 'You can toss again sooner.', vals: [18, 14, 11, 8], price: [125, 225, 350] },
+    { id: 'wide', name: 'Wide pulse', what: 'Your toss reaches opponents in a wider circle.', vals: [9, 14, 20], price: [175, 300] },
+    { id: 'stun', name: 'Long stun', what: 'Opponents stay frozen longer after a toss.', vals: [14, 30, 50], price: [125, 225] },
+    { id: 'heart', name: 'Extra heart', what: 'One more heart to start with.', vals: [3, 4, 5], price: [200, 350] },
+    { id: 'boots', name: 'Swift boots', what: 'You walk faster.', vals: [1.5, 1.75, 2], price: [150, 275] },
+    { id: 'compass', name: 'Field Handbook (Compass arrow)', what: 'An arrow at the top of the screen points to the nearest mission.', vals: [0, 1], price: [150], cat: 'compass', tier: 2, opens: 'training_camp',
+      fact: { id: 'rw48', src: 'https://www.nps.gov/vafo/learn/historyculture/valley-forge-history-and-significance.htm', text: 'Baron von Steuben, a former Prussian officer, trained the soldiers at Valley Forge and wrote a handbook for the army.' } },
+    { id: 'shield', name: 'Shield', what: 'After a bump, you stay safe for longer.', vals: [90, 140, 200], price: [125, 225] },
+    // Tools, moves, helpers, looks and Compass abilities (upgrades_and_moves_proposal.md section 2). cat: tools, moves, helpers, looks or compass.
+    // tier 1 to 5 sets the price ($1.00 a tier; Long Dash has a second level at the next tier). opens: the chapter whose first entry shows the row in the Workbench.
+    // fact: the sourced card shown with the row (id, src and text word for word from research/facts; checked by validate_levels.js). cycle: when owned, pressing buy again changes the choice.
+    // The gear rows (lantern, spyglass, rope, waypoint, bluemap) are used with L1 (key L) and chosen with R3 (key G); the others work on their own.
+    { id: 'hurdle', name: 'Hurdle Step', what: 'Walk into a fence, a row of sandbags or a crate and hop over it, when open ground is on the other side.', vals: [0, 1], price: [300], cat: 'moves', tier: 3, opens: 'training_camp' },
+    { id: 'scout', name: "Scout's Colors", what: 'Choose the colors of your coat. Press ✕ here to change them.', vals: [0, 1], price: [100], cat: 'looks', tier: 1, opens: 'training_camp', cycle: 'look' },
+    { id: 'pulsecolor', name: 'Pulse Colors', what: 'Choose the color of your toss. Press ✕ here to change it.', vals: [0, 1], price: [100], cat: 'looks', tier: 1, opens: 'training_camp', cycle: 'pulse' },
+    { id: 'lantern', name: 'Signal Lantern', what: 'Press L1 (key L) to set a lantern. It opens a dark doorway nearby for good. Pressing ✕ at the doorway works too.', vals: [0, 1], price: [200], cat: 'tools', tier: 2, opens: 'revolutionary_war', gear: true,
+      fact: { id: 'rw12', src: 'https://www.nps.gov/mima/learn/historyculture/april-19-1775.htm', text: 'Paul Revere planned a lantern signal in the North Church steeple with friends across the river: two lanterns if the British went out by water, one if they went by land.' } },
+    { id: 'tock', name: "Tock's Ear", what: 'The Compass in the corner pulses when a fact card or a keepsake is close. It never says where.', vals: [0, 1], price: [200], cat: 'helpers', tier: 2, opens: 'revolutionary_war' },
+    { id: 'longdash', name: 'Long Dash', what: 'Your dash goes farther and is ready again sooner. Needs the Quick Dash badge.', vals: [12, 18, 24], price: [200, 300], cat: 'moves', tier: 2, opens: 'revolutionary_war' },
+    { id: 'spyglass', name: 'Spyglass', what: 'Hold L1 (key L) to look far ahead. A ring on the ground shows how far each opponent notices you.', vals: [0, 1], price: [200], cat: 'tools', tier: 2, opens: 'civil_war', gear: true,
+      fact: { id: 'cw31', src: 'https://www.nps.gov/articles/000/air-balloons-in-the-civil-war.htm', text: 'The Union used balloons tied to the ground with ropes to look at enemy positions. The people in the basket sent messages down with signal flags or a telegraph.' } },
+    { id: 'courier', name: 'Courier Satchel', what: 'You pick up items from three tiles away.', vals: [0, 1], price: [200], cat: 'tools', tier: 2, opens: 'world_war_2',
+      fact: { id: 'ww2_062', src: 'https://www.nps.gov/articles/000/6888th.htm', text: 'Major Charity Adams led the 6888th battalion. Most of its soldiers were Black women. They sorted mail for American troops in Europe. Their motto was "No mail, low morale."' } },
+    { id: 'wboots', name: 'Winter Boots', what: 'Mud and snow do not slow you down.', vals: [0, 1], price: [200], cat: 'tools', tier: 2, opens: 'korean_war',
+      fact: { id: 'kw_026', src: 'https://www.pbs.org/wgbh/americanexperience/features/chosin-battle/', text: "The Marines' winter clothing was bulky but it worked, except for a boot called the shoe-pac. Sweat froze inside the boot, and many men got frostbite on their feet." } },
+    { id: 'medic', name: 'Medic Satchel', what: 'Standing still brings back a heart every three seconds. In two-player play, standing still beside your partner brings theirs back too.', vals: [0, 1], price: [300], cat: 'tools', tier: 3, opens: 'korean_war',
+      fact: { id: 'kw_078', src: 'https://www.nps.gov/kowa/learn/historyculture/on-patrol.htm', text: 'The statues at the memorial show different jobs. One statue is a radio operator. Another is a medic, who carries no weapon.' } },
+    { id: 'teampulse', name: 'Team Pulse', what: 'In two-player play, when both players toss at nearly the same moment, both tosses reach wider and freeze longer.', vals: [0, 1], price: [300], cat: 'helpers', tier: 3, opens: 'cold_war' },
+    { id: 'rope', name: 'Line Thrower', what: 'Press L1 (key L) to throw a rope ahead. It makes a crossing at a post on a bank or a gap. Pressing ✕ at the post works too.', vals: [0, 1], price: [300], cat: 'tools', tier: 3, opens: 'vietnam_war', gear: true,
+      fact: { id: 'vn_036', src: 'https://www.history.navy.mil/content/history/museums/hrnm/explore/VietnamExhibitPage/LogisticsReloadV1/FromBeanstoBulletsUNREPv2Reload.html', text: 'Navy ships passed fuel, food and ammunition to other ships while both kept moving. Sailors shot lines across from one ship to the other, and helicopters also carried supplies between ships.' } },
+    { id: 'waypoint', name: 'Waypoint', what: 'Press L1 (key L) to plant a beacon. Press it again, two tiles or more away, and the Compass pulls you back to it. It never skips a mission.', vals: [0, 1], price: [300], cat: 'compass', tier: 3, opens: 'gulf_war_1991', gear: true,
+      fact: { id: 'gw031', src: 'https://www.army.mil/article/7457/gps_goes_to_war_the_global_positioning_system_in_operation_desert_storm', text: 'GPS uses satellites to tell people where they are. The Gulf War was the first big land campaign to use GPS widely, and it helped soldiers find their way in a desert with no landmarks.' } },
+    { id: 'bluemap', name: 'Blue Map', what: 'Press L1 (key L) to show or hide a small map in the corner. It shows you, your partner, people with a mission, and the exit once it opens.', vals: [0, 1], price: [400], cat: 'compass', tier: 4, opens: 'iraq_war_2003', gear: true,
+      fact: { id: 'f36', src: 'https://en.wikipedia.org/wiki/Blue_force_tracking', text: 'Blue Force Tracking used GPS and satellites to show friendly units as blue symbols on a computer map inside a vehicle. It was used in Iraq in 2003.' } },
+    // Weapons (js/arms.js): stylized, bought once, each with a cooldown or charges that refill at every finished mission. Fired with Triangle (key I), changed with R1 (key O).
+    // Price is the tier in dollars ($1.00 a tier, in cents). opens: the chapter whose first entry shows the row. They act on opponents only and never touch a question, a rating or a coin.
+    { id: 'w_beanbag', name: 'Heavy Beanbag', what: 'A big slow bag that hits hard and reaches six tiles. Press ▲ (key I) to throw it.', vals: [0, 1], price: [200], cat: 'weapons', tier: 2, opens: 'training_camp' },
+    { id: 'w_slingshot', name: 'Slingshot', what: 'A small fast pebble of clay that flies fourteen tiles. Press ▲ (key I) to fire it.', vals: [0, 1], price: [200], cat: 'weapons', tier: 2, opens: 'training_camp' },
+    { id: 'w_drum', name: 'Thunder Drum', what: 'A ring of drumbeat dust spreads four tiles around you and knocks opponents back. Ready again after fifteen seconds.', vals: [0, 1], price: [300], cat: 'weapons', tier: 3, opens: 'revolutionary_war' },
+    { id: 'w_catapult', name: 'Catapult Lob', what: 'Hold ▲ (key I) to show a marker, move it with the stick, let go to send a bundle that lands after one second. Three a mission.', vals: [0, 1], price: [300], cat: 'weapons', tier: 3, opens: 'revolutionary_war' },
+    { id: 'w_ricochet', name: 'Ricochet Ball', what: 'A hard rubber ball that bounces off up to four walls and reaches opponents behind cover.', vals: [0, 1], price: [300], cat: 'weapons', tier: 3, opens: 'civil_war' },
+    { id: 'w_confetti', name: 'Confetti Launcher', what: 'A tube that sends a slow shell seven tiles and bursts into a big cloud of colored paper. Three a mission.', vals: [0, 1], price: [400], cat: 'weapons', tier: 4, opens: 'world_war_2' },
+    { id: 'w_sandbag', name: 'Sandbag Drop', what: 'A marker shows where it will land. A moment later a bundle of sandbags drops from above with a thump. Two a mission.', vals: [0, 1], price: [400], cat: 'weapons', tier: 4, opens: 'korean_war' },
+    { id: 'w_net', name: 'Net Launcher', what: 'A net opens two tiles wide and holds the opponents in it for six seconds. A second hit on a netted opponent sends it away.', vals: [0, 1], price: [300], cat: 'weapons', tier: 3, opens: 'cold_war' },
+    { id: 'w_smoke', name: 'Dream Smoke Canister', what: 'A canister rolls five tiles and pops into a lavender cloud that makes opponents drowsy and sleepy for five seconds.', vals: [0, 1], price: [300], cat: 'weapons', tier: 3, opens: 'cold_war' },
+    { id: 'w_pad', name: 'Bounce Pad', what: 'A spring cushion set at your feet. A moment later it is ready, and the first opponent that steps on it is thrown up in a spin. Two a mission.', vals: [0, 1], price: [300], cat: 'weapons', tier: 3, opens: 'vietnam_war' },
+    { id: 'w_hoop', name: 'Boomerang Hoop', what: 'A spinning hoop flies six tiles and comes back, hitting opponents on the way out and on the way back.', vals: [0, 1], price: [300], cat: 'weapons', tier: 3, opens: 'vietnam_war' },
+    { id: 'w_flare', name: 'Dazzle Flare', what: 'A flare lands eight tiles away and burns bright for five seconds. Opponents near it freeze, and any hit on one does double.', vals: [0, 1], price: [200], cat: 'weapons', tier: 2, opens: 'gulf_war_1991' },
+    { id: 'w_bubble', name: 'Time Bubble', what: 'A Compass bubble grows around you. Small opponents inside rise in bubbles and pop away; big ones lose two hearts of strength. Two a mission.', vals: [0, 1], price: [500], cat: 'weapons', tier: 5, opens: 'iraq_war_2003' },
   ];
   // Skill badges: reaching "Strong" in a grade 3 skill area unlocks its badge for good. Each grants one ability (engine.js).
   const BADGES = [
@@ -269,7 +352,7 @@
     // One row per skill area, with the standards inside it. assessOnly: count only answers given in the assessment chapter.
     areaReport(assessOnly) {
       const only = assessOnly ? e => e.war === 'assessment' : null;
-      return AREAS.map(a => ({ ...a, ...areaStats(a.id, only), standards: Learn.report().filter(r => areaId(r.code) === a.id) }));
+      return AREAS.map(a => ({ ...a, ...areaStats(a.id, only), dollarsCents: only ? 0 : (S.money.byArea[a.id] | 0), ...Learn.timing(a.id), standards: Learn.report().filter(r => areaId(r.code) === a.id) }));
     },
     sessions() {
       const by = {};
@@ -293,13 +376,13 @@
     // Writes the whole save (progress, ratings, answer log, journal, flagged questions) to a file in the download folder.
     // The same file is the report for review outside the game and the backup that restore() reads.
     download() {
-      const blob = new Blob([JSON.stringify({ exported: new Date().toISOString(), writingSummary: Learn.writingReport(), areas: Learn.areaReport().map(a => ({ id: a.id, name: a.name, ga: a.ga, star: a.star, answered: a.n, correct: a.c, recent: `${a.recentC}/${a.recentN}`, rating: a.label })), ...S }, null, 1)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ exported: new Date().toISOString(), writingSummary: Learn.writingReport(), areas: Learn.areaReport().map(a => ({ id: a.id, name: a.name, ga: a.ga, star: a.star, answered: a.n, correct: a.c, recent: `${a.recentC}/${a.recentN}`, rating: a.label, earnedCents: a.dollarsCents, answersTimed: a.timed, medianSeconds: a.medianSec, shareUnder3Seconds: a.under3 })), dollars: { ...Learn.moneyReport(), note: 'All amounts in cents. earnedCents is what the game paid; adjustedCents is what a parent added or removed, kept apart; the opening balance is the conversion of unspent stars.' }, ...S }, null, 1)], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `studygame_report_${new Date().toISOString().slice(0, 10)}.json`; a.click();
     },
     restore(text) {
       let d; try { d = JSON.parse(text); } catch (e) { return false; }
       if (!d || typeof d.skills !== 'object' || !Array.isArray(d.log)) return false;
-      delete d.exported; delete d.areas; delete d.writingSummary;
+      delete d.exported; delete d.areas; delete d.writingSummary; delete d.dollars;
       S = migrate(d); save(); return true;
     },
     // ---- stars, upgrades and badges (S.stars, S.upgrades, S.badges) ----
@@ -309,10 +392,80 @@
     upLevel(id) { const u = UPGRADES.find(x => x.id === id); return u ? Math.max(0, Math.min(u.price.length, S.upgrades[id] | 0)) : 0; },
     up(id) { const u = UPGRADES.find(x => x.id === id); return u ? u.vals[Learn.upLevel(id)] : 0; },
     upPrice(id) { const u = UPGRADES.find(x => x.id === id), k = Learn.upLevel(id); return u && k < u.price.length ? u.price[k] : null; },
+    // Pays the next level of an upgrade from the wallet, with change. Returns {price, paid, change} or false. S.stars is not touched.
     buy(id) {
-      const p = Learn.upPrice(id);
-      if (p === null || Learn.stars().have < p) return false;
-      S.upgrades[id] = Learn.upLevel(id) + 1; S.stars.spent = (+S.stars.spent || 0) + p; save(); return true;
+      const p = Learn.upPrice(id), pl = p === null ? null : plan(p, S.wallet);
+      if (!pl) return false;
+      const level = Learn.upLevel(id) + 1; takeFrom(S.wallet, pl.used); give(S.wallet, pl.change);
+      S.upgrades[id] = level; S.money.spentCents += p;
+      S.money.purchases.push({ t: Date.now(), id, level, cents: p, paid: pl.used, change: pl.change }); if (S.money.purchases.length > 500) S.money.purchases.shift();
+      save(); return { price: p, paid: pl.used, change: pl.change };
+    },
+    // ---- dollars (S.wallet, S.money) ----
+    // Paid in whole cents: a right answer to a question not asked in the last 40 (S.recent) while the stage has asked
+    // need + 2 questions or fewer pays $0.25; a board round (first commit right) $0.50; a writing piece $0.50, $1.00 or $1.50.
+    // Retries, guesses, speed, facts read, the Archive Trials and player 2 pay nothing. None of this reads or writes
+    // S.log's ok flags, S.skills or S.recent, so it cannot change a rating. Money has its own record, S.money.
+    DENOMS, PAY: { quiz: 25, board: 50, write: { 1: 50, 2: 100, 3: 150 }, bonusMax: 75 },
+    fmt: cents => (cents < 0 ? '-' : '') + '$' + (Math.abs(cents) / 100).toFixed(2),
+    wallet() { return { ...S.wallet }; },
+    walletTotal() { return wTotal(S.wallet); },
+    // Call before record() for the same answer: record() adds the question to S.recent.
+    firstAsk(q) { return !(q && q.id && S.recent.includes(q.id)); },
+    quizPay(q, ok, asked, need) { return ok && Learn.firstAsk(q) && asked <= need + 2 ? Learn.PAY.quiz : 0; },
+    // Adds earned cents to the wallet as pieces. source: quiz, board, write or bonus. area: a skill area id or 'writing'.
+    earn(source, area, cents) {
+      cents = Math.max(0, Math.round(cents)); if (!cents) return { cents: 0, pieces: {} };
+      const pieces = give({}, cents); give(S.wallet, cents);
+      const m = S.money; m.earnedCents += cents; m.bySource[source] = (m.bySource[source] || 0) + cents; if (area) m.byArea[area] = (m.byArea[area] || 0) + cents;
+      save(); return { cents, pieces };
+    },
+    // Answer time and pay of the answer just recorded, kept on its log entry (old entries have neither).
+    annotate(ms, cents) { const e = S.log[S.log.length - 1]; if (!e) return; if (typeof ms === 'number' && isFinite(ms)) e.ms = Math.max(0, Math.round(ms)); e.cents = cents | 0; save(); },
+    // What buying would take from the wallet right now, without doing it: {used, paid, change} or null if the wallet is short.
+    plan(cents) { return plan(cents, S.wallet); },
+    // Swaps pieces up (4 quarters for a $1 bill). Pennies, nickels and dimes are left as they are. Returns {from, to} piece maps if anything changed.
+    consolidate() {
+      const w = S.wallet, big = {}, from = {}, to = {}; let v = 0;
+      for (const k in w) if (+k >= 25) { big[k] = w[k]; v += +k * w[k]; }
+      const next = give({}, v);
+      for (const k in big) if ((next[k] | 0) < big[k]) from[k] = big[k] - (next[k] | 0);
+      for (const k in next) if (next[k] > (big[k] | 0)) to[k] = next[k] - (big[k] | 0);
+      if (!Object.keys(from).length) return null;
+      for (const k in big) delete w[k]; for (const k in next) w[k] = next[k];
+      save(); return { from, to };
+    },
+    // A parent adds (cents > 0, as the given pieces if a map is passed) or removes (cents < 0, with change) money. Logged apart from earned.
+    adjust(cents, note, pieces) {
+      cents = Math.round(cents); if (!cents) return false;
+      const e = { t: Date.now(), cents, note: String(note || '').slice(0, 120) };
+      if (cents > 0) { const p = pieces && Object.keys(pieces).length ? cleanWallet(pieces) : give({}, cents); for (const k in p) S.wallet[k] = (S.wallet[k] || 0) + p[k]; e.pieces = p; }
+      else { const pl = plan(-cents, S.wallet); if (!pl) return false; takeFrom(S.wallet, pl.used); give(S.wallet, pl.change); e.pieces = pl.used; e.change = pl.change; }
+      S.money.adjust.push(e); if (S.money.adjust.length > 500) S.money.adjust.shift(); save(); return true;
+    },
+    moneyReport() {
+      const m = S.money, adj = m.adjust.reduce((a, x) => a + x.cents, 0);
+      return { balanceCents: wTotal(S.wallet), earnedCents: m.earnedCents, spentCents: m.spentCents, adjustedCents: adj, openingCents: m.opening ? m.opening.cents : 0, bySource: { ...m.bySource }, byArea: { ...m.byArea },
+        purchases: m.purchases.slice(-10).reverse(), adjust: m.adjust.slice(-10).reverse(), opening: m.opening, wallet: { ...S.wallet } };
+    },
+    // Answer times of an area from the log (entries written after the dollars started carry ms).
+    timing(id) {
+      const ms = S.log.filter(e => areaId(e.skill) === id && typeof e.ms === 'number').map(e => e.ms).sort((a, b) => a - b), n = ms.length;
+      return { timed: n, medianSec: n ? Math.round(ms[n >> 1] / 100) / 10 : null, under3: n ? Math.round(ms.filter(x => x < 3000).length / n * 100) / 100 : null };
+    },
+    // Piece pictures for the wallet or any map of pieces (CSS only; see index.html .mny). o: {sm: small, one: one piece per group, empty: text if none}
+    moneyHtml(w, o) {
+      o = o || {}; const ks = Object.keys(w || {}).map(Number).filter(k => w[k] > 0).sort((a, b) => a - b);
+      if (!ks.length) return `<span class="mny${o.sm ? ' sm' : ''}"><span class="mnyempty">${o.empty || 'No money yet'}</span></span>`;
+      const piece = k => `<i class="pc ${k >= 100 ? 'bill' : 'coin'} c${k}">${k >= 100 ? '$' + k / 100 : k + '¢'}</i>`;
+      return `<span class="mny${o.sm ? ' sm' : ''}">` + ks.map(k => { const n = w[k], shown = o.one ? 1 : n > 4 ? 3 : n;
+        return `<span class="grp"><span class="stack${shown < n && !o.one ? ' fan' : ''}">${piece(k).repeat(shown)}</span>${n > 1 ? `<b class="cnt">×${n}</b>` : ''}</span>`; }).join('') +
+        (o.total === false ? '' : `<b class="tot">${Learn.fmt(wTotal(w))}</b>`) + '</span>';
+    },
+    // Names of pieces for plain text: "2 quarters, $1 bill".
+    pieceNames(w) {
+      const nm = { 1: ['penny', 'pennies'], 5: ['nickel', 'nickels'], 10: ['dime', 'dimes'], 25: ['quarter', 'quarters'], 50: ['50-cent coin', '50-cent coins'] };
+      return Object.keys(w).map(Number).filter(k => w[k] > 0).sort((a, b) => a - b).map(k => { const n = w[k], t = nm[k] ? nm[k][n > 1 ? 1 : 0] : `$${k / 100} bill${n > 1 ? 's' : ''}`; return (n > 1 ? n + ' ' : 'a ') + t; }).join(', ');
     },
     hasBadge(id) { return !!S.badges[id]; },
     // Unlocks the badge of every area now rated Strong. Returns the badges unlocked by this call (to announce once).

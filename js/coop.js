@@ -63,16 +63,20 @@
     const h = C.held;
     if (C.hit.b) { C.place(P, env.blocked); }   // Circle: back beside player 1
     let mx = (h.right ? 1 : 0) - (h.left ? 1 : 0), my = (h.down ? 1 : 0) - (h.up ? 1 : 0);
-    if (mx || my) {
-      p.dx = mx; p.dy = my; const sp = env.up('boots') * (mx && my ? .707 : 1);
+    if (env.aiming && env.aiming(2)) { mx = 0; my = 0; }   // aiming the Catapult Lob: the stick moves the marker (js/arms.js), not player 2
+    if (env.hopStep(p)) { mx = my = 0; }   // a Hurdle Step hop moves the player by itself
+    else if (mx || my) {
+      p.dx = mx; p.dy = my; const sp = env.up('boots') * (mx && my ? .707 : 1) * env.speedAt(p.x, p.y);
       const nx = p.x + mx * sp, ny = p.y + my * sp;
       // Moves that would leave the shared screen are refused; moves back toward player 1 are always allowed.
       const okX = !env.blocked(nx, p.y) && (Math.abs(nx - P.x) <= MAX_X || Math.abs(nx - P.x) < Math.abs(p.x - P.x));
       if (okX) p.x = nx;
       const okY = !env.blocked(p.x, ny) && (Math.abs(ny - P.y) <= MAX_Y || Math.abs(ny - P.y) < Math.abs(p.y - P.y));
       if (okY) p.y = ny;
+      env.hurdle(p, mx, my);
       p.step++;
     }
+    env.tend(p, P, !(mx || my));   // Medic Satchel: standing still beside player 1 brings back player 1's hearts
     if (p.inv > 0) p.inv--;
     if (p.cool > 0) p.cool--;
     if ((C.hit.x) && p.cool === 0 && env.hasTool) env.toss(p);

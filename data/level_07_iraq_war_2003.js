@@ -29,10 +29,10 @@ window.LEVELS.push({
     'R.PPPPPPPPPPPPPPPPPPPPPPBB6......,,......F.y==.zF.HHH.HHH.HHH..R',
     'R~~~~~~~~~~~~~~~~~~~~~~~~~#.....l,,..O...FPP==yPF.HHH.HHH.HHH..R',
     'R~~~~~~~~~~~~~~~~~~~~~~~~~#..HHHH,,......F.z==..F....J.......J.R',
-    'R.......J...........J.....#..HHHH,,...UJ.Fz.==z.F.HHH.HHH.HHH..R',
-    'R.J...........J...........#.J....,,......FPP==PPF.HHH.HHH.HHH..R',
-    'R.....MMMM................##################33#################R',
-    'R....J.......MMMMJ..................J.......==.......J.......J.R',
+    'R.......J.........#####...#..HHHH,,...UJ.Fz.==z.F.HHH.HHH.HHH..R',
+    'R.J...........J...#_7_#...#.J....,,......FPP==PPF.HHH.HHH.HHH..R',
+    'R.....MMMM........#___#...##################33#################R',
+    'R....J.......MMMMJ##0##.............J.......==.......J.......J.R',
     'R..........J...........J.......I.........q..==.h...............R',
     'R..J......Z................J................==............J....R',
     'R~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~BB~~~~~~~~~~~~~~~~~R',
@@ -77,6 +77,11 @@ window.LEVELS.push({
     'You counted, carried and read, and you changed nothing. Every page of the Book of Record is restored.',
   ],
   ents: {
+    // Side room (optional): behind a tool barrier. It holds a keepsake and a fact card and no money; nothing in the story needs it.
+    '0': { kind: 'barrier', needs: 'lantern', ground: '_', locked: ["It is too dark to see inside. A lantern would help."] },
+    '7': { kind: 'item', room: true, flag: 'cellar_porch_lamp', ground: '_',
+    lines: ["A cellar under the old house. A porch lamp sits on a crate with its cord wrapped neatly around it."],
+    fact: { id: 'f32', src: 'https://en.wikipedia.org/wiki/Lori_Piestewa', text: "When Lori Piestewa was missing, people in her hometown put up signs asking neighbors to leave their porch lights on to show her the way home." } },
     // ---------- Kuwaiti desert camp, March 2003 ----------
     a: { kind: 'npc', name: 'Supply Sergeant', look: { coat: '#c2ad7f', trim: '#8a7a55', hat: '#b09a6c', pants: '#c2ad7f', skin: '#b9825a' },
       lines: [

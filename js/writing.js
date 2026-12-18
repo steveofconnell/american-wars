@@ -242,7 +242,7 @@
       tries: Math.max(1, K.tries), passed, firstPass: first, helped, selfCheck: step === 8 ? !!v.self : undefined, seconds: Math.round((Date.now() - K.t0) / 1000), keys: K.keys, backs: K.backs,
       codes: STEPS[step].codes, stars: n, easy: !!K.easy };
     K.result = K.preview ? { piece, before: L().writeLevel(), after: L().writeLevel(), up: false, passed: 0, first: 0 } : L().addWriting(piece);
-    if (!K.preview) L().awardStars(n);
+    if (!K.preview) { L().awardStars(n); K.paid = L().earn('write', 'writing', L().PAY.write[n]); K.swap = L().consolidate(); }   // result stars stay a tally; the dollars are the pay
     K.phase = 'result'; K.n = n; K.passed = passed; renderResult(K);
   }
   function renderResult(K) {
@@ -257,7 +257,7 @@
       `<div class="wresult"><div class="wbig">${esc(sealed)}   ${stars(K.n)}</div>` +
       `<div class="wlevel">Writing: level ${r.after} of 8${r.up ? `   Level up! Step ${r.after}: ${esc(STEPS[r.after].name)}` : ''}</div>` +
       (r.after < 8 && !r.up ? `<div class="wnote">Passed at this level: ${r.passed} of 3 (${r.first} at the first Check, 2 needed)</div>` : '') +
-      (K.preview ? '' : `<div class="wnote">+${K.n} ★ for your star bank.   Star bank: ${lv.stars().have} ★</div>`) + '</div><div class="hint">✕ continue</div>';
+      (K.preview || !K.paid ? '' : `<div class="wnote money">This piece: <b class="gaintxt">+${lv.fmt(K.paid.cents)}</b> ${lv.moneyHtml(K.paid.pieces, { total: false })}</div>` + (K.swap ? `<div class="wnote">Swapped up: ${lv.pieceNames(K.swap.from)} for ${lv.pieceNames(K.swap.to)}.</div>` : '') + `<div class="wnote money">Your wallet: ${lv.moneyHtml(lv.wallet(), { empty: '$0.00' })}</div>`) + '</div><div class="hint">✕ continue</div>';
   }
 
   // ---------- per frame: the controller ----------

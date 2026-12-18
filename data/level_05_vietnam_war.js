@@ -27,8 +27,8 @@ window.LEVELS.push({
     'J......a....,,........t..~~~............,,,,,3BBBPPPPPPPPPPPPPPJ',
     'J...........,,..b....Q...~~~.J.........J......~~~PPPPPPPPPPPPPPJ',
     'J....A.A.A..,,...........~~~..................~~~PPPPPPPPPPPPPPJ',
-    'J...........,,.....CC....~~~~~~~~~~~~~~~~BB~~~~~~PPPPP########PJ',
-    'J...........,,....c.C....~~~~~~~~~~__~~~~BB~~~~~~PPPPP#PPHHHH#PJ',
+    'J...........,,.....CC....~~~~~X~~~~~~~~~~BB~~~~~~PPPPP########PJ',
+    'J...........,,....c.C....~~~~~_Y~~~__~~~~BB~~~~~~PPPPP#PPHHHH#PJ',
     'J...h.......,,.....CC....~~~~~~~~~~__~~~~BB~~~~~~PPPPP#PPHHHH#PJ',
     'J.SSSS......,,..r........~~~.........j...55...~~~PPPPP#PPHHHH#PJ',
     'J...........,,...........~~~.J........J.......~~~PPPPD#PPPPPP#PJ',
@@ -85,6 +85,11 @@ window.LEVELS.push({
     { quote: 'cleland_04' },
   ],
   ents: {
+    // Side room (optional): behind a tool barrier. It holds a keepsake and a fact card and no money; nothing in the story needs it.
+    'X': { kind: 'barrier', needs: 'rope', ground: 'B', locked: ["A strip of water lies between you and the little landing. A rope would help."] },
+    'Y': { kind: 'item', room: true, flag: 'landing_pier', ground: '_',
+    lines: ["The planks of a small pier make a little landing. A coil of rope and a tin cup sit on a post."],
+    fact: { id: 'vn_048', src: 'https://www.history.navy.mil/content/history/museums/hrnm/explore/VietnamExhibitPage/LogisticsReloadV1/BuildRepairDefendV2Reload.html', text: "Seabees built boat ramps, helicopter pads, runways and piers. They also built houses, schools, hospitals and wells for Vietnamese villages." } },
     // ---------- Base camp near Da Nang ----------
     i: { kind: 'item', flag: 'sack',
       lines: ['You picked up a heavy canvas mail sack. It is full of letters from home. Take it to the mail clerk at the tents.'],

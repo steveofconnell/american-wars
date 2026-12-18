@@ -9,7 +9,7 @@
   const keys = {}, pressed = {};
   let pad = {}, padPrev = {};
   const KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-    Enter: 'a', Space: 'a', KeyJ: 'x', KeyK: 'b', Escape: 'start', KeyP: 'start',
+    Enter: 'a', Space: 'a', KeyJ: 'x', KeyK: 'b', KeyL: 'gear', KeyG: 'cyc', KeyI: 'fire', KeyO: 'cycle', Escape: 'start', KeyP: 'start',
     Digit1: 'n1', Digit2: 'n2', Digit3: 'n3', Digit4: 'n4', Numpad1: 'n1', Numpad2: 'n2', Numpad3: 'n3', Numpad4: 'n4' };
   let secret = '', comboT = 0;
   addEventListener('keydown', e => {
@@ -35,7 +35,7 @@
     if (p) {
       const b = i => p.buttons[i] && p.buttons[i].pressed, ax = p.axes;
       now.up = b(12) || ax[1] < -.5; now.down = b(13) || ax[1] > .5; now.left = b(14) || ax[0] < -.5; now.right = b(15) || ax[0] > .5;
-      now.a = b(0); now.b = b(1); now.x = b(2) || b(3) || b(5) || b(7); now.start = b(9);   // Cross, Circle, Square (Triangle, R1, R2 also toss), Options
+      now.a = b(0); now.b = b(1); now.x = b(2) || b(7); now.fire = b(3); now.cycle = b(5); now.start = b(9); now.gear = b(4); now.cyc = b(11);   // L1 uses gear, R3 changes it. Cross, Circle, Square and R2 toss, Triangle fires the weapon, R1 changes it, Options
       // Parent screen: hold L1 + R1 + Share (Create) together for two seconds.
       if (b(4) && b(5) && b(8)) { if (++comboT === 120) pressed.parent = true; } else comboT = 0;
     }
@@ -44,7 +44,7 @@
     if (window.Coop) {   // the second pad feeds player 2 only; it never reaches pressed, so menus, dialogs, quizzes and tasks ignore it
       const q = pads[1], b2 = i => q && q.buttons[i] && q.buttons[i].pressed, n2 = {};
       if (q) { const ax = q.axes; n2.up = b2(12) || ax[1] < -.5; n2.down = b2(13) || ax[1] > .5; n2.left = b2(14) || ax[0] < -.5; n2.right = b2(15) || ax[0] > .5;
-        n2.x = b2(2) || b2(3) || b2(5) || b2(7); n2.b = b2(1); n2.start = b2(9); }   // Square, Triangle, R1, R2 toss (as for player 1); Circle returns to player 1; Options joins or leaves
+        n2.x = b2(2) || b2(7); n2.fire = b2(3); n2.b = b2(1); n2.start = b2(9); n2.gear = b2(4); }   // Square and R2 toss, Triangle fires the party's weapon (as for player 1); Circle returns to player 1; Options joins or leaves
       window.Coop.input(q ? n2 : null);
     }
   }
@@ -62,12 +62,115 @@
   function solidAt(px, py) {
     const tx = Math.floor(px / T), ty = Math.floor(py / T);
     if (SOLID.has(tileAt(tx, ty))) return true;
-    return ents.some(e => e.kind === 'barrier' && live(e) && !flags[e.requires] && e.tx === tx && e.ty === ty);
+    return ents.some(e => e.kind === 'barrier' && live(e) && !flags[e.requires] && !e.open && e.tx === tx && e.ty === ty);
   }
   const blocked = (x, y) => solidAt(x - 4, y - 2) || solidAt(x + 4, y - 2) || solidAt(x - 4, y + 6) || solidAt(x + 4, y + 6);
 
+  // ---------- tools, terrain and gear (the non-weapon catalog in learning.js; fields in LEVEL_FORMAT.md, "Terrain and tool barriers") ----------
+  // Nothing here touches a question, a goal, the save or the ratings. Player 2 uses the same rules through coopEnv.
+  // Slowing terrain: the level's `slow` table maps a tile letter to a speed multiplier. Winter Boots cancel mud (M) and snow (w).
+  function slowAt(x, y) {
+    const t = L && L.slow; if (!t) return 1;
+    const ch = tileAt(Math.floor(x / T), Math.floor(y / T)), m = t[ch];
+    return !m || ((ch === 'M' || ch === 'w') && up('wboots')) ? 1 : m;
+  }
+  // Hurdle Step: pushing into a fence, a row of sandbags or a crate hops it when the tile beyond is open. Tiles only, never a barrier.
+  function hurdle(p, mx, my) {
+    if (!up('hurdle') || p.hop || !(mx || my) || (mx && my) || !blocked(p.x + mx * 2, p.y + my * 2)) return false;
+    const tx = Math.floor(p.x / T), ty = Math.floor(p.y / T), bx = (tx + 2 * mx) * T + 8, by = (ty + 2 * my) * T + 8;
+    if (!'FSC'.includes(tileAt(tx + mx, ty + my)) || blocked(bx, by)) return false;
+    p.hop = { x0: p.x, y0: p.y, x1: bx, y1: by, t: 0 }; return true;
+  }
+  function hopStep(p) {   // true while a hop is under way
+    const h = p.hop; if (!h) return false;
+    h.t++; const k = Math.min(1, h.t / 14); p.x = h.x0 + (h.x1 - h.x0) * k; p.y = h.y0 + (h.y1 - h.y0) * k; p.step++;
+    if (k >= 1) p.hop = null;
+    return true;
+  }
+  // Medic Satchel: standing still within two tiles of the partner brings back one of the partner's hearts every three seconds.
+  function tendPartner(p, q, still) {
+    if (!up('medic') || !still || !q || q.out > 0 || q.hearts >= up('heart') || Math.hypot(p.x - q.x, p.y - q.y) > 32) { p.tend = 0; return; }
+    p.tend = (p.tend | 0) + 1; if (p.tend >= 180) { p.tend = 0; q.hearts++; }
+  }
+  // Scout's Colors and Pulse Colors (looks only). Settings 'look' and 'pulse' hold the choice; 0 is the chapter's own coat and the gold pulse.
+  const COATS = [['Red', '#b3262b', '#f2efe6', '#3a1010'], ['Blue', '#24407a', '#e8d9a8', '#1a2236'], ['Green', '#2f6f3a', '#e8d9a8', '#16301c'], ['Purple', '#6a3ca8', '#f2d16b', '#2a1a48'],
+    ['Orange', '#d9731f', '#fff1c9', '#5a2d0c'], ['Teal', '#1f9e8f', '#f2d16b', '#17504a'], ['Gray', '#5d636b', '#e6e6e6', '#25282c'], ['Yellow', '#d4b21f', '#3a3a3a', '#5a4a0c']];
+  const PULSES = [['Gold', 0xffe066], ['Amber', 0xffa23a], ['Blue', 0x4aa8ff], ['Green', 0x55d66b], ['White', 0xffffff]];
+  const playerLook = () => { const i = up('scout') ? (Learn.setting('look', 0) | 0) : 0, c = COATS[i - 1]; return c ? { ...L.player, coat: c[1], trim: c[2], hat: c[3] } : L.player; };
+  const pulseHex = () => up('pulsecolor') ? (PULSES[Learn.setting('pulse', 0) | 0] || PULSES[0])[1] : PULSES[0][1];
+  // Gear: owned gear is chosen with R3 (key G) and used with L1 (key L). One shared cooldown for both players.
+  const G = { lamps: [], rope: null, mark: null, cool: 0, tick: 0, near: false, mapOn: false };
+  const GEAR = ['lantern', 'spyglass', 'rope', 'waypoint', 'bluemap'];
+  const gearOwned = () => GEAR.filter(id => up(id) > 0);
+  const gearSel = () => { const o = gearOwned(), s = Learn.setting('gear', ''); return o.includes(s) ? s : o[0] || ''; };
+  const toolName = id => (Learn.UPGRADES.find(u => u.id === id) || {}).name || id;
+  // A tool barrier (`needs: 'lantern'` or `'rope'`) guards an optional side room and opens for the rest of the visit once the tool is used within reach.
+  function openNeeds(tool, x, y, reach) {
+    let n = 0;
+    for (const e of ents) if (e.kind === 'barrier' && e.needs === tool && !e.open && live(e) && Math.hypot(e.x - x, e.y - y) <= reach) { e.open = true; n++; }
+    return n;
+  }
+  function clearLine(x0, y0, x1, y1) {   // no solid tile or closed barrier between two points
+    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 4);
+    for (let i = 1; i < n; i++) if (solidAt(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n)) return false;
+    return true;
+  }
+  function useGear(p, who) {
+    const id = gearSel(); if (!id || G.cool > 0) return;
+    const m = Math.hypot(p.dx, p.dy) || 1, fx = p.dx / m, fy = p.dy / m;
+    if (id === 'lantern') { G.lamps.push({ x: p.x, y: p.y, t: 1200 }); if (G.lamps.length > 3) G.lamps.shift(); openNeeds('lantern', p.x, p.y, 48); G.cool = 60; }
+    else if (id === 'rope') { G.rope = { x: p.x, y: p.y, x2: p.x + fx * 64, y2: p.y + fy * 64, t: 90 }; openNeeds('rope', p.x + fx * 32, p.y + fy * 32, 40); G.cool = 60; }
+    else if (who === 'p1' && id === 'waypoint') {
+      if (!G.mark || Math.hypot(P.x - G.mark.x, P.y - G.mark.y) < 32) { G.mark = { x: P.x, y: P.y }; G.cool = 20; }
+      else if (!blocked(G.mark.x, G.mark.y)) { P.x = G.mark.x; P.y = G.mark.y; P.inv = Math.max(P.inv, 60); G.cool = 600; }
+    } else if (who === 'p1' && id === 'bluemap') { G.mapOn = !G.mapOn; G.cool = 15; }
+  }
+  function gearStep() {
+    if (G.cool > 0) G.cool--;
+    if (G.lamps.length) G.lamps = G.lamps.filter(l => --l.t > 0);
+    if (G.rope && --G.rope.t <= 0) G.rope = null;
+    if (hit('cyc')) { const o = gearOwned(); if (o.length > 1) Learn.setSetting('gear', o[(o.indexOf(gearSel()) + 1) % o.length]); }
+    if (hit('gear') && gearSel() !== 'spyglass') useGear(P, 'p1');
+    if (window.Coop && Coop.active() && Coop.hit.gear && gearSel() !== 'spyglass') useGear(Coop.p, 'p2');
+    if (++G.tick % 10 === 0) G.near = !!up('tock') && ents.some(e => e.kind === 'item' && live(e) && !flags[e.flag] && Math.hypot(e.x - P.x, e.y - P.y) < 96);   // Tock's Ear: close, never where
+    if (G.tick % 6 === 0) blueMap();
+  }
+  const spying = () => mode === 'play' && gearSel() === 'spyglass' && down('gear');
+  // Spyglass: the camera looks five tiles ahead and a ring shows how far each opponent in view notices you.
+  function spyView() {
+    const m = Math.hypot(P.dx, P.dy) || 1, rings = [], r = has('quiet') ? 60 : 80;
+    for (const e of ents) if (e.kind === 'enemy' && live(e) && e.state !== 'flee' && Math.hypot(e.x - P.x, e.y - P.y) < 176) rings.push({ x: e.x, y: e.y, r });
+    return { dx: P.dx / m * 80, dy: P.dy / m * 80, rings };
+  }
+  // Blue Map: a small map in the corner with player 2, people who have an open mission, and the exit once it opens. No opponents.
+  function blueMap() {
+    const cv = $('bmap'); if (!cv || !cv.getContext) return;
+    const on = G.mapOn && up('bluemap') > 0 && mode === 'play'; if (cv.style.display !== (on ? 'block' : 'none')) cv.style.display = on ? 'block' : 'none';
+    if (!on) return;
+    const w = map[0].length, h = map.length, k = 2;
+    if (cv.width !== w * k) { cv.width = w * k; cv.height = h * k; }
+    const c = cv.getContext('2d'); if (!c) return;
+    c.fillStyle = '#10182c'; c.fillRect(0, 0, w * k, h * k);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const ch = map[y][x]; c.fillStyle = ch === '~' ? '#27456e' : SOLID.has(ch) ? '#2c3552' : '#8f9bb8'; c.fillRect(x * k, y * k, k, k); }
+    const dot = (x, y, col, s) => { c.fillStyle = col; c.fillRect(Math.floor(x / T) * k - 1, Math.floor(y / T) * k - 1, k + 2 * (s || 0) + 1, k + 2 * (s || 0) + 1); };
+    const open = new Set(L.goals.filter(gl => !flags[gl.flag]).map(gl => gl.flag));
+    for (const e of ents) {
+      if (!live(e)) continue;
+      if (e.flag && open.has(e.flag) && (!e.requires || flags[e.requires])) dot(e.x, e.y, '#4aa8ff');
+      else if (e.kind === 'exit' && !open.size) dot(e.x, e.y, '#4aa8ff', 1);
+    }
+    if (window.Coop && Coop.active()) dot(Coop.p.x, Coop.p.y, '#4aa8ff'); dot(P.x, P.y, '#ffffff', 1);
+  }
+  function gearHud() {
+    const el = $('gear'); if (!el) return;
+    const id = gearSel(), parts = [];
+    if (id) parts.push(`${toolName(id)}${G.cool > 0 && id !== 'spyglass' ? ' (wait)' : ''}  L1${gearOwned().length > 1 ? ', R3 changes' : ''}`);
+    if (G.near) parts.push('Tock: something is close');
+    const txt = parts.join('   ·   '); if (el.textContent !== txt) el.textContent = txt;
+  }
+
   function loadLevel(i) {
-    L = window.LEVELS[i]; L.index = i; flags = {}; ents = []; shots = [];
+    L = window.LEVELS[i]; L.index = i; flags = {}; ents = []; shots = []; if (window.Arms) Arms.reset();
     const width = Math.max(...L.map.map(r => r.length));
     map = L.map.map((row, ty) => [...row.padEnd(width, 'T')].map((ch, tx) => {
       if (ch === '@') { P = { x: tx * T + 8, y: ty * T + 8, dx: 0, dy: 1, hearts: up('heart'), inv: 0, still: 0, dash: 0, dashCool: 0, cool: 0, step: 0, home: null }; P.home = { x: P.x, y: P.y }; return '.'; }
@@ -76,7 +179,8 @@
       ents.push({ ...def, id: ch, tx, ty, x: tx * T + 8, y: ty * T + 8, hx: tx * T + 8, hp: def.hp || 2, t: 0 });
       return def.ground || '.';
     }));
-    R3D.build(L, map, ents);
+    G.lamps = []; G.rope = null; G.mark = null; G.cool = 0; G.tick = 0; G.near = false;
+    R3D.build({ ...L, player: playerLook() }, map, ents);
     const sv = Learn.progress(L.id), resume = sv && Object.keys(sv.flags).length > 0;
     if (resume) { flags = { ...sv.flags }; if (!blocked(sv.home.x, sv.home.y)) { P.x = sv.home.x; P.y = sv.home.y; P.home = { ...sv.home }; } }
     if (window.Coop) { Coop.leave(); if (coopOn()) joinCoop(); }
@@ -97,14 +201,14 @@
   const coopParam = new URLSearchParams(location.search).get('coop');
   let coopOverride = coopParam === '1' ? true : coopParam === '0' ? false : null;
   const coopOn = () => !!window.Coop && (coopOverride !== null ? coopOverride : Learn.setting('coop', false) === true);
-  const joinCoop = () => Coop.join(P, blocked, up('heart'), Coop.look(L && L.player));
+  const joinCoop = () => Coop.join(P, blocked, up('heart'), Coop.look(L && playerLook()));
   function setCoop(on) {
     if (!window.Coop) return;
     coopOverride = null; Learn.setSetting('coop', on);
     if (on && mode === 'play' && P) joinCoop(); else if (!on) Coop.leave();
     if (mode === 'play') hud();
   }
-  const coopEnv = () => ({ P, blocked, up, has, toss, hasTool: !!L.tool, hearts: up('heart') });
+  const coopEnv = () => ({ P, blocked, up, has, toss, hasTool: !!L.tool, hearts: up('heart'), speedAt: slowAt, hurdle, hopStep, tend: tendPartner, aiming: n => !!window.Arms && Arms.aiming(n) });
   // ---------- letters from Dad (defaults in data/story.js; a parent's own letters, typed on the parent screen, come first) ----------
   let hardAt = -1e9;
   function letter(kind) {
@@ -121,10 +225,11 @@
   const story = () => (window.STORY && window.STORY.chapters[L.id]) || {};
   const goalsDone = () => L.goals.filter(gl => flags[gl.flag]).length;
   // Set a flag: the place becomes the checkpoint, progress is saved, and a story beat plays if this finished the right mission.
-  function setFlag(f, at) {   // at: where the checkpoint is (player 2 may pick up an item; the checkpoint is where it stood)
-    const before = goalsDone(); flags[f] = true; P.home = { x: (at || P).x, y: (at || P).y }; Learn.saveProgress(L.id, flags, P.home);
+  function setFlag(f, at, room) {   // at: where the checkpoint is (player 2 may pick up an item; the checkpoint is where it stood). room: a side-room keepsake leaves the checkpoint outside the room
+    const before = goalsDone(); flags[f] = true; if (!room) P.home = { x: (at || P).x, y: (at || P).y }; Learn.saveProgress(L.id, flags, P.home);
     const after = goalsDone();
     if (after > before && has('mission')) P.hearts = Math.min(up('heart'), P.hearts + 1);
+    if (after > before && window.Arms) Arms.refill();   // a finished mission fills every weapon charge
     return after > before ? ((story().beats || {})[after] || []) : [];
   }
 
@@ -231,7 +336,7 @@
   // A stage works on one skill area. spec.area fixes it; otherwise the weakest area this stage can serve is chosen.
   function startQuiz(spec, done) {
     const sp = { ...spec, war: L.id }; sp.area = spec.area || Learn.pickArea(sp) || undefined;
-    Q = { spec: sp, need: spec.n || 3, got: 0, asked: 0, ids: [], sel: 0, q: null, shown: false, done, before: sp.area ? Learn.areaStats(sp.area).rating : 0 }; mode = 'quiz'; nextQ();
+    Q = { spec: sp, need: spec.n || 3, got: 0, asked: 0, ids: [], sel: 0, q: null, shown: false, earned: 0, pieces: {}, done, before: sp.area ? Learn.areaStats(sp.area).rating : 0 }; mode = 'quiz'; nextQ();
   }
   const stageStars = () => { const pct = Q.got / Q.asked; return pct >= .85 ? 3 : pct >= .6 ? 2 : 1; };
   // Stars for the bank: the stage's 1 to 3 stars, doubled when the stage moved its skill area up a rating
@@ -241,7 +346,13 @@
     stopVoice();
     Q.q = Learn.next({ ...Q.spec, askedIds: Q.ids });
     if (!Q.q) { if (Q.asked) return showResult(); $('quiz').style.display = 'none'; mode = 'play'; const d = Q.done; Q = null; return d(); }
-    if (Q.q.id) Q.ids.push(Q.q.id); Q.sel = 0; Q.shown = false; Q.flagged = false; renderQuiz();
+    if (Q.q.id) Q.ids.push(Q.q.id); Q.sel = 0; Q.shown = false; Q.flagged = false; Q.gain = null; Q.t0 = Date.now(); renderQuiz();
+  }
+  // Pays one earned amount into the wallet and adds it to this stage's total (shown on the result screen).
+  function payStage(source, cents) {
+    const g = Learn.earn(source, Q.spec.area || null, cents);
+    Q.earned += g.cents; for (const k in g.pieces) Q.pieces[k] = (Q.pieces[k] || 0) + g.pieces[k];
+    return g;
   }
   function showResult() {
     stopVoice();
@@ -249,12 +360,15 @@
     if (awardsStars()) {
       const n = stageStars(), r = Q.spec.area ? Learn.areaStats(Q.spec.area) : null, dbl = !!r && Q.before >= 1 && r.rating > Q.before;
       Q.award = { n: dbl ? 2 * n : n, dbl, label: r ? r.label : '', bank: Learn.awardStars(dbl ? 2 * n : n), badges: Learn.checkBadges(), grade: Learn.checkGrade() };
+      if (dbl && Q.earned > 0) payStage('bonus', Math.min(Q.earned, Learn.PAY.bonusMax));   // a rating rise pays the stage again, up to $0.75
+      Q.swap = Learn.consolidate();
     }
     renderQuiz();
   }
   function renderQuiz() {
     const el = $('quiz'), q = Q.q; el.style.display = 'flex'; el.innerHTML = '';
     const add = (cls, text) => { const d = document.createElement('div'); d.className = cls; d.textContent = text; el.appendChild(d); return d; };
+    const addHtml = (cls, html) => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; el.appendChild(d); return d; };
     const skill = Q.spec.area ? '   ·   Skill: ' + areaName(Q.spec.area) : '';
     if (Q.result) {
       const n = stageStars(), r = Q.spec.area ? Learn.areaStats(Q.spec.area) : null, A = Q.award;
@@ -264,7 +378,10 @@
       if (r) add('explain', `Rating in this skill so far: ${r.label}${r.rating ? '  ' + stars(r.rating) : ''}  (${r.recentC} of the last ${r.recentN} correct)`);
       if (A) {
         if (A.dbl) add('explain', `Your rating went up to ${A.label}, so this stage pays double!`);
-        add('explain', `+${A.n} ★ for your star bank.   Star bank: ${A.bank} ★   (spend stars at the Workbench in the menu)`);
+        if (Q.earned > 0) addHtml('explain money', `This stage: <b class="gaintxt">+${Learn.fmt(Q.earned)}</b> ${Learn.moneyHtml(Q.pieces, { total: false })}`);
+        if (Q.swap) add('explain', `Swapped up: ${Learn.pieceNames(Q.swap.from)} for ${Learn.pieceNames(Q.swap.to)}.`);
+        addHtml('explain money', `Your wallet: ${Learn.moneyHtml(Learn.wallet(), { empty: '$0.00' })}`);
+        add('explain', 'Spend it at the Workbench in the menu.');
         for (const b of A.badges) add('explain', `New badge: ${b.name}! ${b.what}`);
         if (A.grade) add('explain', GRADE_NOTICE);
       }
@@ -281,6 +398,7 @@
       add(cls, `${i + 1}.  ${c}`);
     });
     if (Q.shown) add('explain', (Q.ok ? 'Correct! ' : 'Not yet. ') + (q.explain || ''));
+    if (Q.shown && Q.gain) addHtml('gain', `<span class="drop">${Learn.moneyHtml(Q.gain.pieces, { sm: true, total: false })}</span> <b class="gaintxt">+${Learn.fmt(Q.gain.cents)}</b>`);
     add('hint', (Q.shown ? '✕ continue' : '↑ ↓ choose   ✕ answer   (keyboard: 1-4)') + (Q.flagged ? '      Marked for a grown-up to check.' : '      ○ / K: something is wrong with this question'));
   }
   function stepQuiz() {
@@ -298,7 +416,10 @@
       if (hit('down')) { Q.sel = (Q.sel + 1) % n; renderQuiz(); }
       for (let i = 0; i < n; i++) if (hit('n' + (i + 1))) { Q.sel = i; pressed.a = true; }   // number keys answer directly
       if (hit('a')) {
-        Q.ok = Q.sel === Q.q.answer; Learn.record(Q.q, Q.ok, Q.sel); Q.asked++; if (Q.ok) Q.got++;
+        Q.ok = Q.sel === Q.q.answer;
+        const ms = Date.now() - Q.t0, pay = awardsStars() ? Learn.quizPay(Q.q, Q.ok, Q.asked + 1, Q.need) : 0;   // before record(): it adds the question to the recent list
+        Learn.record(Q.q, Q.ok, Q.sel); Learn.annotate(ms, pay); Q.asked++; if (Q.ok) Q.got++;
+        Q.gain = pay ? payStage('quiz', pay) : null;
         if (Q.spec.assess) { if (Q.asked >= Q.need) showResult(); else nextQ(); }   // an assessment gives no hints or explanations
         else { Q.shown = true; renderQuiz(); const v = answerVoice(Q.q); if (v) playVoice(v); }
       }
@@ -313,9 +434,9 @@
   let TK = null;
   function startTask(e, done, opts) {
     const type = (window.Tasks.TYPES[e.task.type] || {}), sp = { ...e.task, war: L.id, who: e.name, area: e.task.area || type.area };
-    Q = { spec: sp, need: 0, got: 0, asked: 0, ids: [], done, before: sp.area ? Learn.areaStats(sp.area).rating : 0 };
+    Q = { spec: sp, need: 0, got: 0, asked: 0, ids: [], earned: 0, pieces: {}, done, before: sp.area ? Learn.areaStats(sp.area).rating : 0 };
     stopVoice(); mode = 'task';
-    TK = window.Tasks.start(sp, { el: $('quiz'), hit, down, war: L.id, areaName, level: c => Learn.skillLevel(c), record: (q, ok, ch) => Learn.record(q, ok, ch),
+    TK = window.Tasks.start(sp, { el: $('quiz'), hit, down, war: L.id, areaName, level: c => Learn.skillLevel(c), record: (q, ok, ch, info) => { const pay = ok && awardsStars() ? Learn.PAY.board : 0; Learn.record(q, ok, ch); Learn.annotate(info && info.ms, pay); if (pay) payStage('board', pay); },
       end: r => { TK = null; if (opts && opts.preview) { $('quiz').style.display = 'none'; Q = null; mode = 'play'; return; } Q.got = r.got; Q.asked = r.asked; mode = 'quiz'; showResult(); } }, opts);
     if (!TK) { Q = null; mode = 'play'; done(); }
   }
@@ -343,6 +464,7 @@
     return [{ who: 'True fact · added to your field journal', text: e.fact.text }];
   }
   function interact(e) {
+    if (e.kind === 'barrier' && e.needs && up(e.needs)) { e.open = true; return say(e.opened || [`Your ${toolName(e.needs)} opens the way.`]); }   // a tool barrier opens for a child who owns its tool
     if (e.kind === 'barrier') return say(e.locked || ['The way is blocked.']);
     if (e.requires && !flags[e.requires]) return say(e.locked || [{ who: e.name, text: 'Come back later.' }]);
     if (e.flag && flags[e.flag]) return say(e.after || linesOf(e));
@@ -357,11 +479,13 @@
     if (by && has('bounce')) by.stun = 40;
     const a = Math.atan2(P.y - fromY, P.x - fromX);
     for (let i = 0; i < 10; i++) { const nx = P.x + Math.cos(a) * 2, ny = P.y + Math.sin(a) * 2; if (!blocked(nx, ny)) { P.x = nx; P.y = ny; } }
-    if (P.hearts <= 0) { P.hearts = up('heart'); P.x = P.home.x; P.y = P.home.y; say(['The Compass pulls you back to your last safe spot. Rest, then try again.', ...letter('hard')]); }
+    if (P.hearts <= 0) { P.hearts = up('heart'); P.x = P.home.x; P.y = P.home.y; if (window.Arms) Arms.refill(); say(['The Compass pulls you back to your last safe spot. Rest, then try again.', ...letter('hard')]); }
   }
+  let hudWalletKey = '';
   function hud() {
     const done = L.goals.filter(gl => flags[gl.flag]).length, total = L.goals.length, goal = L.goals.find(gl => !flags[gl.flag]);
-    $('hearts').textContent = '♥'.repeat(Math.max(0, P.hearts)) + '♡'.repeat(Math.max(0, up('heart') - P.hearts)) + '   ' + L.title + '   ★ ' + Learn.stars().have;
+    $('hearts').textContent = '♥'.repeat(Math.max(0, P.hearts)) + '♡'.repeat(Math.max(0, up('heart') - P.hearts)) + '   ' + L.title + '   ' + Learn.fmt(Learn.walletTotal());
+    const wl = $('wallet'), wk = JSON.stringify(Learn.wallet()); if (wl && wk !== hudWalletKey) { hudWalletKey = wk; wl.innerHTML = Learn.moneyHtml(Learn.wallet(), { sm: true, one: true, total: false, empty: '' }); }
     const h2 = $('hearts2'); if (h2) h2.textContent = window.Coop && Coop.on() ? (Coop.p.out > 0 ? 'Player 2 resting' : 'P2 ' + '♥'.repeat(Math.max(0, Coop.p.hearts)) + '♡'.repeat(Math.max(0, up('heart') - Coop.p.hearts))) : '';
     $('obj').textContent = goal ? goal.text : 'All done here. Find the way out.';
     const tg = up('compass') ? missionTarget() : null, cp = $('compass');
@@ -374,6 +498,7 @@
     $('lvl').textContent = `Level ${L.index + 1} of ${window.LEVELS.length}`;
     $('barfill').style.width = (100 * done / total) + '%';
     $('mis').textContent = done < total ? `Mission ${done + 1} of ${total}` : 'Missions complete';
+    gearHud(); armsHud();
   }
   // Compass arrow target: the nearest entity that finishes an open mission and can be used now; the exit once all are done.
   function missionTarget() {
@@ -386,21 +511,43 @@
   function toss(p) {
     const m = Math.hypot(p.dx, p.dy) || 1, a0 = Math.atan2(p.dy / m, p.dx / m);
     for (const da of has('twin') ? [-.16, .16] : [0])
-      shots.push({ x: p.x, y: p.y - 4, vx: Math.cos(a0 + da) * 3.2, vy: Math.sin(a0 + da) * 3.2, life: up('reach'), pierce: has('pierce') ? 1 : 0, bounce: has('bank') ? 1 : 0, hit: [] });
-    p.cool = up('quick');
+      shots.push({ x: p.x, y: p.y - 4, vx: Math.cos(a0 + da) * 3.2, vy: Math.sin(a0 + da) * 3.2, life: up('reach'), pierce: has('pierce') ? 1 : 0, bounce: has('bank') ? 1 : 0, hit: [], at: frame });
+    p.cool = up('quick'); p.tossAt = frame;
+    const q = window.Coop && Coop.active() ? (p === P ? Coop.p : P) : null;   // Team Pulse: both players toss within 24 frames of each other
+    if (up('teampulse') && q && q.tossAt && frame - q.tossAt <= 24) for (const s of shots) if (s.at === q.tossAt || s.at === frame) s.team = true;
+  }
+  // ---------- weapons (js/arms.js): bought at the Workbench, fired with Triangle (key I), changed with R1 (key O) ----------
+  // Weapons act on enemies only and never reach Learn: no answer, star, coin, rating or log row comes from one. Player 2 fires the
+  // party's weapon with its own cooldown and charges. ?armsdemo=<id> (see the end of this file) is for screenshots.
+  let armsDemo = '';   // a weapon id: every weapon is owned and this one is equipped (screenshots only)
+  const weaponOwned = id => !!armsDemo || up(id) > 0;
+  const armsEnv = (rmx, rmy) => {
+    const c = window.Coop && Coop.active() ? Coop : null;
+    return { ents, live, solidAt, blocked, up, owned: weaponOwned, equipped: () => armsDemo || Learn.setting('weapon', ''), setEquipped: id => { if (!armsDemo) Learn.setSetting('weapon', id); },
+      players: [{ n: 1, p: P, fire: hit('fire'), held: !!down('fire'), mx: rmx, my: rmy, cycle: hit('cycle') },
+        ...(c ? [{ n: 2, p: c.p, fire: !!c.hit.fire, held: !!c.held.fire, mx: (c.held.right ? 1 : 0) - (c.held.left ? 1 : 0), my: (c.held.down ? 1 : 0) - (c.held.up ? 1 : 0), cycle: false }] : [])] };
+  };
+  function armsHud() {
+    const el = $('arms'); if (!el || !window.Arms) return;
+    const eq = Arms.eq, t = L.tool ? Arms.hud(Arms.ORDER.filter(weaponOwned), eq, !!(window.Coop && Coop.active())) : '';
+    if (el.textContent !== t) el.textContent = t;
   }
   function stepPlay() {
     if (hit('start')) return openMenu();
     let mx = (down('right') ? 1 : 0) - (down('left') ? 1 : 0), my = (down('down') ? 1 : 0) - (down('up') ? 1 : 0);
-    if (has('dash') && hit('b') && P.dashCool === 0) { P.dash = 12; P.dashCool = 90; }   // Quick Dash badge
+    const rmx = mx, rmy = my; if (window.Arms && Arms.aiming(1)) { mx = my = 0; }   // while the Catapult Lob is aimed the stick moves the marker
+    if (has('dash') && hit('b') && P.dashCool === 0) { P.dash = up('longdash') || 12; P.dashCool = [90, 60, 40][Learn.upLevel('longdash')] || 90; }   // Quick Dash badge; Long Dash lengthens it and shortens the wait
     if (P.dash > 0) { P.dash--; if (!mx && !my) { mx = P.dx; my = P.dy; } }
     if (P.dashCool > 0) P.dashCool--;
-    if (mx || my) {
-      P.dx = mx; P.dy = my; const sp = up('boots') * (mx && my ? .707 : 1) * (P.dash > 0 ? 2.2 : 1);
+    if (hopStep(P)) P.still = 0;   // Hurdle Step in progress
+    else if (mx || my) {
+      P.dx = mx; P.dy = my; const sp = up('boots') * (mx && my ? .707 : 1) * (P.dash > 0 ? 2.2 : 1) * slowAt(P.x, P.y);
       if (!blocked(P.x + mx * sp, P.y)) P.x += mx * sp;
       if (!blocked(P.x, P.y + my * sp)) P.y += my * sp;
+      hurdle(P, mx, my);
       P.step++; P.still = 0;
-    } else if (has('rest') && P.hearts < up('heart') && ++P.still >= 360) { P.hearts++; P.still = 0; }   // Rest and Recover badge: a heart every 6 seconds
+    } else if ((has('rest') || up('medic')) && P.hearts < up('heart') && ++P.still >= (up('medic') ? 180 : 360)) { P.hearts++; P.still = 0; }   // Rest and Recover badge: a heart every 6 seconds; Medic Satchel every 3
+    tendPartner(P, window.Coop && Coop.active() ? Coop.p : null, !(mx || my));
     if (P.inv > 0) P.inv--;
     if (P.cool > 0) P.cool--;
     if ((hit('x') || hit('n3')) && P.cool === 0 && L.tool) toss(P);
@@ -408,11 +555,13 @@
       if (hit('n2') || Coop.hit.start) setCoop(!coopOn());   // key 2 or Options on the second pad joins or leaves
       Coop.step(coopEnv());
     }
+    gearStep();
+    if (window.Arms && L.tool) Arms.step(armsEnv(rmx, rmy));
 
     for (const s of shots) {
       if (has('seek')) {   // Seeker Toss badge: turn a little toward the nearest opponent within 3.5 tiles
         let tgt = null, td = 56;
-        for (const e of ents) if (e.kind === 'enemy' && live(e) && e.state !== 'flee' && !s.hit.includes(e)) { const d = Math.hypot(e.x - s.x, e.y - s.y); if (d < td) { td = d; tgt = e; } }
+        for (const e of ents) if (e.kind === 'enemy' && live(e) && e.state !== 'flee' && e.state !== 'out' && !s.hit.includes(e)) { const d = Math.hypot(e.x - s.x, e.y - s.y); if (d < td) { td = d; tgt = e; } }
         if (tgt) { const a = Math.atan2(tgt.y - s.y, tgt.x - s.x); s.vx += (Math.cos(a) * 3.2 - s.vx) * .12; s.vy += (Math.sin(a) * 3.2 - s.vy) * .12; const k = 3.2 / (Math.hypot(s.vx, s.vy) || 1); s.vx *= k; s.vy *= k; }
       }
       s.x += s.vx; s.y += s.vy; s.life--;
@@ -422,19 +571,22 @@
           if (solidAt(s.x + s.vx, s.y)) s.vx = -s.vx; else s.vy = -s.vy;
         } else s.life = 0;
       }
-      const hits = ents.filter(e => e.kind === 'enemy' && live(e) && e.state !== 'flee' && !s.hit.includes(e) && Math.hypot(e.x - s.x, e.y - s.y) < up('wide'));
-      for (const e of hits) { s.hit.push(e); e.hp--; e.stun = up('stun'); if (e.hp <= 0) { e.state = 'flee'; e.t = 0; } }
+      const hits = ents.filter(e => e.kind === 'enemy' && live(e) && e.state !== 'flee' && e.state !== 'out' && !s.hit.includes(e) && Math.hypot(e.x - s.x, e.y - s.y) < up('wide') * (s.team ? 1.5 : 1));
+      for (const e of hits) { s.hit.push(e); e.hp--; e.stun = up('stun') * (s.team ? 1.5 : 1); if (e.hp <= 0) { e.state = 'flee'; e.t = 0; } }
       if (hits.length) { if (s.pierce > 0) s.pierce--; else s.life = 0; }
     }
     shots = shots.filter(s => s.life > 0);
 
     let near = null, nearD = has('voice') ? 32 : 22;
+    const pick = 10 + 38 * up('courier');   // Courier Satchel: items come to you from three tiles away, never through a wall
+    const reach = (p, e, d) => { d = d === undefined ? Math.hypot(e.x - p.x, e.y - p.y) : d; return d < 10 || (d < pick && clearLine(p.x, p.y, e.x, e.y)); };
     for (const e of ents) {
       if (!live(e)) continue;
       let d = Math.hypot(e.x - P.x, e.y - P.y), tp = P;
       if (e.kind === 'enemy' && window.Coop && Coop.active()) { const d2 = Math.hypot(e.x - Coop.p.x, e.y - Coop.p.y); if (d2 < d) { d = d2; tp = Coop.p; } }   // an enemy goes for the nearer player
       if (e.kind === 'enemy') {
         e.t++;
+        if (window.Arms && Arms.hold(e)) continue;   // leaving in a cartoon exit, held in a net, asleep or dazzled
         if (e.stun > 0) { e.stun--; continue; }
         let vx = 0, vy = 0;
         if (e.state === 'flee') { const a = Math.atan2(e.y - tp.y, e.x - tp.x); vx = Math.cos(a) * 1.6; vy = Math.sin(a) * 1.6; if (e.t > 110) e.gone = true; }
@@ -442,7 +594,7 @@
         else { vx = Math.sin(e.t / 60) > 0 ? .5 : -.5; if (Math.abs(e.x + vx - e.hx) > 40) vx = 0; }
         if (!blocked(e.x + vx, e.y)) e.x += vx;
         if (!blocked(e.x, e.y + vy)) e.y += vy;
-      } else if (e.kind === 'item' && !flags[e.flag] && (d < 10 || (window.Coop && Coop.active() && Math.hypot(e.x - Coop.p.x, e.y - Coop.p.y) < 10))) { const by2 = d >= 10 ? Coop.p : null, beat = setFlag(e.flag, by2); say([...linesOf(e), ...factLines(e), ...beat]); }   // player 2 picks up items too
+      } else if (e.kind === 'item' && !flags[e.flag] && (reach(P, e, d) || (window.Coop && Coop.active() && reach(Coop.p, e)))) { const by2 = reach(P, e, d) ? null : Coop.p, beat = setFlag(e.flag, by2, e.room); say([...linesOf(e), ...factLines(e), ...beat]); }   // player 2 picks up items too
       else if (e.kind === 'exit' && d < 10) {
         const left = L.goals.filter(gl => !flags[gl.flag]);
         if (left.length) { P.y += 6; say(['Not yet. ' + left[0].text]); }
@@ -453,7 +605,7 @@
           if (L.id === 'training_camp' && !Learn.codename() && SD().codenames) say([...outro, ...SD().codenameIntro], () => namingCeremony(() => say([...SD().codenameDone, ...rest], openMenu)));
           else say([...outro, ...rest], openMenu);
         }
-      } else if ((e.kind === 'npc' || e.kind === 'barrier') && d < nearD && !(e.kind === 'barrier' && flags[e.requires])) { near = e; nearD = d; }
+      } else if ((e.kind === 'npc' || e.kind === 'barrier') && d < nearD && !(e.kind === 'barrier' && (flags[e.requires] || e.open))) { near = e; nearD = d; }
     }
     ents = ents.filter(e => !e.gone);
     if (near && hit('a') && mode === 'play') interact(near);
@@ -462,7 +614,14 @@
     hud();
   }
 
-  function draw() { if (L) R3D.draw({ P, ents, shots, flags, frame, near: mode === 'play' ? P.near : null, P2: window.Coop && Coop.on() ? Coop.p : null, focus: window.Coop ? Coop.focus(P) : P }); }
+  function draw() {
+    if (!L) return;
+    let focus = window.Coop ? Coop.focus(P) : P, rings = null;
+    if (spying()) { const v = spyView(); focus = { x: focus.x + v.dx, y: focus.y + v.dy }; rings = v.rings; }
+    const marks = [...G.lamps.map(l => ({ type: 'lamp', x: l.x, y: l.y, t: l.t })), ...(G.rope ? [{ type: 'rope', ...G.rope }] : []), ...(G.mark ? [{ type: 'beacon', ...G.mark }] : []), ...(rings || []).map(r => ({ type: 'ring', ...r }))];
+    R3D.draw({ P, ents, shots, flags, frame, near: mode === 'play' ? P.near : null, P2: window.Coop && Coop.on() ? Coop.p : null, focus, marks, pulse: pulseHex() });
+    if (mode !== 'play') { const cv = $('bmap'); if (cv && cv.style.display !== 'none') cv.style.display = 'none'; }
+  }
 
   // ---------- grade badge (Learn.gradeStatus in learning.js) ----------
   const GRADE_NOTICE = 'Grade 4 is open. All ten grade 3 skills are Strong.';
@@ -487,10 +646,10 @@
     el.className = 'panel' + (M.view === 'dispatch' || M.view === 'dadone' ? ' dx' : '');   // Dad's Dispatch uses a wider panel
     if (M.view === 'report') {
       const rows = Learn.report(), ses = Learn.sessions(), miss = Learn.misses(20), fl = Learn.flagged();
-      const areaRows = list => list.filter(a => a.n).map(a => `<tr><td>${esc(a.name)}</td><td>${esc(a.ga)}</td><td>${a.recentC} of last ${a.recentN}</td><td>${a.c} of ${a.n}</td><td>${a.act || ''}</td><td>${a.rating ? stars(a.rating) + ' ' : ''}${a.label}</td></tr>`).join('');
-      const areaTable = list => ['math', 'ela'].map(sub => { const r = areaRows(list.filter(a => a.subject === sub)); return r ? `<h2>${sub === 'math' ? 'Math' : 'Reading and language'}</h2><table><tr><th>Skill area</th><th>Georgia domain</th><th>Recent</th><th>All</th><th>of which hands-on</th><th>Rating</th></tr>${r}</table>` : ''; }).join('');
+      const areaRows = list => list.filter(a => a.n).map(a => `<tr><td>${esc(a.name)}</td><td>${esc(a.ga)}</td><td>${a.recentC} of last ${a.recentN}</td><td>${a.c} of ${a.n}</td><td>${a.act || ''}</td><td>${Learn.fmt(a.dollarsCents)}</td><td>${a.medianSec == null ? '' : a.medianSec}</td><td>${a.under3 == null ? '' : Math.round(a.under3 * 100) + '%'}</td><td>${a.rating ? stars(a.rating) + ' ' : ''}${a.label}</td></tr>`).join('');
+      const areaTable = list => ['math', 'ela'].map(sub => { const r = areaRows(list.filter(a => a.subject === sub)); return r ? `<h2>${sub === 'math' ? 'Math' : 'Reading and language'}</h2><table><tr><th>Skill area</th><th>Georgia domain</th><th>Recent</th><th>All</th><th>of which hands-on</th><th>Dollars earned</th><th>Median seconds</th><th>Under 3 s</th><th>Rating</th></tr>${r}</table>` : ''; }).join('');
       const assess = Learn.areaReport(true);
-      el.innerHTML = '<h1>Progress</h1><div class="sub">↑ ↓ scroll · ▢ save report file · ✕ back</div>' + gradeBadge(true) + (window.Writing ? window.Writing.reportHtml() : '') +
+      el.innerHTML = '<h1>Progress</h1><div class="sub">↑ ↓ scroll · ▢ save report file · ✕ back</div>' + gradeBadge(true) + moneyReportHtml() + (window.Writing ? window.Writing.reportHtml() : '') +
         (rows.length ? (assess.some(a => a.n) ? '<h2>Assessment chapter only</h2>' + areaTable(assess) + '<h2>All play so far</h2>' : '') + areaTable(Learn.areaReport()) +
           '<h2>By standard (weakest first)</h2><table><tr><th>Skill</th><th>Correct</th><th>Level</th><th></th></tr>' + rows.map(r =>
           `<tr><td>${esc(r.skill.replace(/_/g, ' '))}</td><td>${r.correct} of ${r.attempts}</td><td>${r.level}</td><td>${r.needsReview ? 'practicing' : 'strong'}</td></tr>`).join('') + '</table>' +
@@ -525,6 +684,7 @@
     }
     if (M.view === 'parent') return renderParent(el);
     if (M.view === 'letter') return renderLetter(el);
+    if (M.view === 'wallet') return renderWalletScreen(el);
     if (M.view === 'wlist') return renderWList(el);
     if (M.view === 'wview') return renderWView(el);
     if (M.view === 'dispatch') return renderDispatch(el);
@@ -533,25 +693,41 @@
       { act: 'report', text: 'Progress report' }, { act: 'journal', text: 'Field journal' }, { act: 'story', text: 'The story so far' }, { act: 'roll', text: 'Roll of Scouts' },
       { act: 'restore', text: 'Restore progress from a backup file' }, { act: 'voices', text: 'Voices: ' + (voiceOn() ? 'on' : 'off') }, { act: 'voiceSpeed', text: 'Voice speed: ' + voiceSpeed() + 'x' },
       ...(window.Coop ? [{ act: 'coop', text: 'Co-op (two controllers): ' + (coopOn() ? 'on' : 'off') }] : []),
-      benchOpen() ? { act: 'workbench', text: `Workbench  ·  ${Learn.stars().have} ★ to spend` } : { act: 'workbench', text: 'Workbench (closed during the Archive Trials)', locked: true }];
+      benchOpen() ? { act: 'workbench', text: `Workbench  ·  ${Learn.fmt(Learn.walletTotal())} to spend` } : { act: 'workbench', text: 'Workbench (closed during the Archive Trials)', locked: true }];
     M.n = items.length; M.items = items;
     el.innerHTML = '<h1>American Wars</h1>' + gradeBadge(false) + (window.Writing ? window.Writing.menuLine() : '') + (M.notice ? `<div class="wbmsg">${esc(M.notice)}</div>` : '') +
       '<div class="sub">↑ ↓ choose · ✕ select · ▢ action · OPTIONS menu · F fullscreen</div>' +
       items.map((it, i) => `<div class="item${i === M.sel ? ' sel' : ''}${it.locked ? ' locked' : ''}">${it.locked ? '🔒 ' : ''}${esc(it.text)}</div>`).join('');
     const cur = el.querySelectorAll ? el.querySelectorAll('.item')[M.sel] : null; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
   }
-  // ---------- workbench: spend stars on upgrades; skill badges listed below ----------
+  const moneyReportHtml = () => {
+    const m = Learn.moneyReport(), src = Object.keys(m.bySource).map(k => `${esc(k)} ${Learn.fmt(m.bySource[k])}`).join(', ');
+    return `<h2>Dollars</h2><div class="card">Earned ${Learn.fmt(m.earnedCents)}${src ? ' (' + src + ')' : ''}. Spent ${Learn.fmt(m.spentCents)}. In the wallet ${Learn.fmt(m.balanceCents)}. ` +
+      `Added or removed by a parent: ${Learn.fmt(m.adjustedCents)}${m.opening ? `. Opening balance from stars: ${Learn.fmt(m.opening.cents)}` : ''}.</div>`;
+  };
+  // ---------- workbench: spend dollars on upgrades; skill badges listed below ----------
+  // A row shows once its chapter (`opens`) has been entered. Rows without `opens` always show.
+  const shopRows = () => Learn.UPGRADES.filter(u => { const i = u.opens ? window.LEVELS.findIndex(l => l.id === u.opens) : -1; return i < 0 || unlocked(i); });
+  // Scout's Colors and Pulse Colors: pressing buy on an owned row steps to the next choice (setting 'look' or 'pulse').
+  function cycleChoice(what) {
+    const set = what === 'look' ? COATS : PULSES, n = set.length + (what === 'look' ? 1 : 0), i = ((Learn.setting(what, 0) | 0) + 1) % n;
+    Learn.setSetting(what, i);
+    if (what === 'look' && L && window.R3D && R3D.setLook) R3D.setLook(playerLook());
+    return what === 'look' ? (i ? `Coat: ${COATS[i - 1][0]}.` : 'Coat: the chapter\'s own.') : `Pulse: ${PULSES[i][0]}.`;
+  }
   const benchOpen = () => !(L && L.id === 'assessment');   // no spending in the Archive Trials
   const pips = (k, max) => '●'.repeat(k) + '○'.repeat(max - k);
   function renderWorkbench(el) {
-    const U = Learn.UPGRADES, B = Learn.BADGES, bank = Learn.stars().have;
+    const U = shopRows(), B = Learn.BADGES, bank = Learn.walletTotal();
     const row = (i, inner) => `<div class="item wb${i === M.wsel ? ' sel' : ''}">${inner}</div>`;
-    el.innerHTML = `<h1>Workbench</h1><div class="sub">Star bank: <b class="wbstar">${bank} ★</b>   ·   ↑ ↓ choose · ✕ buy · ○ back</div>` +
+    el.innerHTML = `<h1>Workbench</h1><div class="sub">↑ ↓ choose · ✕ buy · ○ back. The game makes change, so any pieces will do.</div>` +
+      `<div class="wbwallet">Your wallet: ${Learn.moneyHtml(Learn.wallet(), { empty: '$0.00' })}</div>` +
       (M.msg ? `<div class="wbmsg">${esc(M.msg)}</div>` : '') +
       U.map((u, i) => {
-        const k = Learn.upLevel(u.id), max = u.price.length, p = Learn.upPrice(u.id);
-        const cost = p === null ? 'All done' : `${p} ★` + (p > bank ? `<span class="wbneed"> (need ${p - bank} more)</span>` : '');
-        return row(i, `<div class="wbtop"><b>${esc(u.name)}</b> <span class="wbpips">${pips(k, max)}</span><span class="wbcost">${cost}</span></div><div class="wbwhat">${esc(u.what)}</div>`);
+        const k = Learn.upLevel(u.id), max = u.price.length, p = Learn.upPrice(u.id), pl = p === null ? null : Learn.plan(p);
+        const cost = p === null ? 'All done' : Learn.fmt(p) + (p > bank ? `<span class="wbneed"> (need ${Learn.fmt(p - bank)} more)</span>` : '');
+        const takes = p === null ? '' : pl ? `<div class="wbtakes">Takes: ${Learn.moneyHtml(pl.used, { sm: true, total: false })}${pl.change ? ` <span class="wbneed">change back ${Learn.fmt(pl.change)}</span>` : ''}</div>` : '';
+        return row(i, `<div class="wbtop"><b>${esc(u.name)}</b> <span class="wbpips">${pips(k, max)}</span><span class="wbcost">${cost}</span></div><div class="wbwhat">${esc(u.what)}</div>${u.fact ? `<div class="wbwhat">True fact (${esc(u.fact.id)}): ${esc(u.fact.text)}</div>` : ''}${takes}`);
       }).join('') +
       '<h2>Skill badges</h2><div class="sub">Reach "Strong" in a skill to earn its badge. A badge stays yours.</div>' +
       B.map((b, j) => {
@@ -561,12 +737,15 @@
     const cur = el.querySelectorAll ? el.querySelectorAll('.wb')[M.wsel] : null; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
   }
   function stepWorkbench() {
-    const U = Learn.UPGRADES, n = U.length + Learn.BADGES.length;
+    const U = shopRows(), n = U.length + Learn.BADGES.length;
     if (hit('up')) { M.wsel = (M.wsel + n - 1) % n; M.msg = ''; renderMenu(); }
     if (hit('down')) { M.wsel = (M.wsel + 1) % n; M.msg = ''; renderMenu(); }
     if (hit('a') && M.wsel < U.length) {
       const u = U[M.wsel], p = Learn.upPrice(u.id);
-      M.msg = p === null ? `${u.name} is already at the top level.` : Learn.buy(u.id) ? `You built ${u.name} level ${Learn.upLevel(u.id)}!` : `${u.name} costs ${p} ★. Earn ${p - Learn.stars().have} more by finishing stages.`;
+      if (p === null) M.msg = u.cycle ? cycleChoice(u.cycle) : u.cat === 'weapons' ? `${u.name} is yours. ▲ fires it, R1 changes weapon.` : `${u.name} is already at the top level.`;
+      else { const b = Learn.buy(u.id);
+        M.msg = b ? `${u.cat === 'weapons' ? 'You bought ' + u.name : 'You built ' + u.name + ' level ' + Learn.upLevel(u.id)}! Paid ${Learn.pieceNames(b.paid)}.` + (b.change ? ` Change back: ${Learn.fmt(b.change)}.` : '')
+          : `${u.name} costs ${Learn.fmt(p)}. Earn ${Learn.fmt(p - Learn.walletTotal())} more by finishing stages.`; }
       renderMenu();
     }
     if (hit('b') || hit('start')) { M.view = 'main'; M.msg = ''; renderMenu(); }
@@ -574,6 +753,7 @@
   function stepMenu() {
     if (M.view === 'workbench') return stepWorkbench();
     if (M.view === 'parent') return stepParent();
+    if (M.view === 'wallet') return stepWalletScreen();
     if (M.view === 'dispatch') return stepDispatch();
     if (M.view === 'dadone') return stepDadOne();
     if (M.view === 'wlist') return stepWList();
@@ -610,12 +790,13 @@
   // Sets or changes the codename and holds a parent's own letters. Everything here lives only in the save.
   const WHEN = { any: 'Any time', start: 'Start of a chapter', return: 'Coming back to the game', hard: 'After a hard stage', done: 'Level finished' };
   function openParent() { stopVoice(); $('dialog').style.display = 'none'; $('hud').style.display = $('prog').style.display = 'none'; mode = 'menu'; M = { sel: 0, view: 'parent', psel: 0 }; renderMenu(); }
-  const parentItems = () => [{ act: 'code' }, { act: 'dispatch' }, ...(window.Writing ? [{ act: 'writing' }] : []), { act: 'new' }, ...Learn.notes().map((n, i) => ({ act: 'edit', i })).filter(it => Learn.notes()[it.i].when !== 'writing'), { act: 'leave' }];   // notes on his writing are edited under His writing
+  const parentItems = () => [{ act: 'code' }, { act: 'dispatch' }, ...(window.Writing ? [{ act: 'writing' }] : []), { act: 'new' }, ...Learn.notes().map((n, i) => ({ act: 'edit', i })).filter(it => Learn.notes()[it.i].when !== 'writing'), { act: 'wallet' }, { act: 'leave' }];   // notes on his writing are edited under His writing
   function renderParent(el) {
     const its = parentItems(), full = Learn.codeFull(), L0 = SD().letters || {}, rk = dadRank();
     const text = it => it.act === 'code' ? `Codename: <b>${full ? esc(full) : 'not chosen yet'}</b>   (✕ choose ${full ? 'a new one' : 'it now'})`
       : it.act === 'dispatch' ? `🎙 Dad's Dispatch: record your voice for the letters   <span class="when">${rk.done} of ${rk.total} recorded · ${esc(rk.name)}</span>`
       : it.act === 'writing' ? `✎ His writing: read what he typed and send him a note from Dad   <span class="when">${Learn.writing().length} pieces · writing level ${Learn.writeLevel()} of 8</span>`
+      : it.act === 'wallet' ? `Wallet: add or remove   <span class="when">${Learn.fmt(Learn.walletTotal())} now</span>`
       : it.act === 'new' ? '✎ Write a new letter' : it.act === 'leave' ? 'Leave the parent screen'
       : (n => `<span class="when">${esc(WHEN[n.when] || WHEN.any)}</span> ${esc(n.text.length > 90 ? n.text.slice(0, 90) + '…' : n.text)}`)(Learn.notes()[it.i]);
     el.innerHTML = '<h1>Parent screen</h1><div class="sub">For grown-ups. ↑ ↓ choose · ✕ select · ○ leave. The codename and your letters are kept only in this browser\'s save and in backup files. Recordings made in Dad\'s Dispatch play only in this browser until their files are added to the game. Your letters are shown in place of the built-in ones. Type {name} in a letter to put in the codename.</div>' +
@@ -639,10 +820,46 @@
       if (it.act === 'dispatch') openDispatch();
       else if (it.act === 'code') { const back = () => { mode = 'menu'; M.view = 'parent'; $('hud').style.display = $('prog').style.display = 'none'; renderMenu(); }; namingCeremony(back, back, { quick: true }); }
       else if (it.act === 'writing') { M = { view: 'wlist', wsel: 0 }; renderMenu(); }
+      else if (it.act === 'wallet') { M = { view: 'wallet', psel: M.psel, wd: 3, wpend: {}, msg: '', wnote: '' }; renderMenu(); }
       else if (it.act === 'new') { M.view = 'letter'; M.edit = null; renderMenu(); }
       else if (it.act === 'edit') { M.view = 'letter'; M.edit = it.i; renderMenu(); }
       else { M = { sel: 0, view: 'main' }; renderMenu(); }
     }
+  }
+  // Parent wallet screen: add or remove money by piece. What he earned is never changed; each change is a line in S.money.adjust.
+  const pendNet = () => Object.keys(M.wpend).reduce((a, k) => a + (+k) * M.wpend[k], 0);
+  function renderWalletScreen(el) {
+    const m = Learn.moneyReport(), D = Learn.DENOMS, when = t => new Date(t).toLocaleString();
+    el.innerHTML = '<h1>Wallet</h1><div class="sub">For grown-ups. ← → choose a piece · ↑ add one · ↓ take one away · ✕ apply · ○ back. Money added or removed here is logged apart from what he earned. Removing money gives change from the pieces held.</div>' +
+      `<div class="wbwallet">In the wallet: ${Learn.moneyHtml(Learn.wallet(), { empty: '$0.00' })}</div>` +
+      `<div class="card">Earned ${Learn.fmt(m.earnedCents)}. Spent ${Learn.fmt(m.spentCents)}. Added or removed by a parent ${Learn.fmt(m.adjustedCents)}.${m.opening ? ' Opening balance from stars ' + Learn.fmt(m.opening.cents) + '.' : ''}</div>` +
+      '<div class="wrow">' + D.map((d, i) => `<span class="wden${i === M.wd ? ' sel' : ''}" data-i="${i}">${d >= 100 ? '$' + d / 100 : d + '¢'}${M.wpend[d] ? ' <b>' + (M.wpend[d] > 0 ? '+' : '') + M.wpend[d] + '</b>' : ''}</span>`).join('') + '</div>' +
+      `<div class="card">Pending change: <b>${pendNet() > 0 ? '+' : ''}${Learn.fmt(pendNet())}</b> <button id="wapply">Apply</button></div>` +
+      `<div class="lrow">Note (optional): <input id="wnote" type="text" maxlength="120" size="40"></div>` +
+      (M.msg ? `<div class="wbmsg">${esc(M.msg)}</div>` : '') +
+      '<h2>Last purchases</h2>' + (m.purchases.map(p => `<div class="card">${esc(when(p.t))}: ${esc((Learn.UPGRADES.find(u => u.id === p.id) || { name: p.id }).name)} level ${p.level}, ${Learn.fmt(p.cents)}</div>`).join('') || 'None.') +
+      '<h2>Changes by a parent</h2>' + (m.adjust.map(a => `<div class="card">${esc(when(a.t))}: ${a.cents > 0 ? '+' : ''}${Learn.fmt(a.cents)}${a.note ? ', ' + esc(a.note) : ''}</div>`).join('') || 'None.');
+    const nt = $('wnote'); if (nt) { nt.value = M.wnote || ''; nt.oninput = () => { M.wnote = nt.value; }; nt.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); applyWallet(); } else if (e.key === 'Escape') { e.preventDefault(); nt.blur(); } }; }
+    const ap = $('wapply'); if (ap) ap.onclick = applyWallet;
+    if (el.querySelectorAll) el.querySelectorAll('.wden').forEach((d, i) => { d.onclick = () => { M.wd = i; renderMenu(); }; });
+  }
+  function applyWallet() {
+    const add = {}; let up = 0, down = 0;
+    for (const k in M.wpend) { if (M.wpend[k] > 0) { add[k] = M.wpend[k]; up += +k * M.wpend[k]; } else if (M.wpend[k] < 0) down += -(+k) * M.wpend[k]; }
+    const note = M.wnote || ''; let ok = true;
+    if (up) Learn.adjust(up, note, add);
+    if (down && !Learn.adjust(-down, note)) ok = false;
+    M.msg = !up && !down ? 'Nothing to apply.' : ok ? 'Done. The change is logged.' : 'The wallet does not hold that much to remove.';
+    if (ok) { M.wpend = {}; M.wnote = ''; } renderMenu();
+  }
+  function stepWalletScreen() {
+    const D = Learn.DENOMS;
+    if (hit('left')) { M.wd = (M.wd + D.length - 1) % D.length; renderMenu(); }
+    if (hit('right')) { M.wd = (M.wd + 1) % D.length; renderMenu(); }
+    if (hit('up')) { const d = D[M.wd]; M.wpend[d] = (M.wpend[d] || 0) + 1; if (!M.wpend[d]) delete M.wpend[d]; M.msg = ''; renderMenu(); }
+    if (hit('down')) { const d = D[M.wd]; M.wpend[d] = (M.wpend[d] || 0) - 1; if (!M.wpend[d]) delete M.wpend[d]; M.msg = ''; renderMenu(); }
+    if (hit('a')) applyWallet();
+    if (hit('b') || hit('start')) { M = { sel: 0, view: 'parent', psel: M.psel }; renderMenu(); }
   }
   function renderLetter(el) {
     const n = M.edit != null ? Learn.notes()[M.edit] : null, take = n ? Learn.dad.forText(n.text) : null;
@@ -1062,6 +1279,22 @@
   // ?level=N&write=<entity letter>&step=S shows a writing station at once (for screenshots); it saves nothing.
   { const sp = new URLSearchParams(location.search), wl = sp.get('write'), we = wl && L && window.Writing ? ents.find(x => x.id === wl && x.write) : null;
     if (we) { dq = []; dDone = null; $('dialog').style.display = 'none'; startWrite(we, () => {}, { preview: true, step: +(sp.get('step') || 0) || undefined }); } }
+  // ?level=N&armsdemo=<weapon id>&frames=F shows a weapon at once (for screenshots); it saves nothing. Every weapon is owned, that one is
+  // equipped, the level's opponents stand just ahead, the weapon is fired (a lob is held 20 frames first), F frames run and the picture is held there.
+  { const sp = new URLSearchParams(location.search), ad = sp.get('armsdemo');
+    if (ad && L && window.Arms && Arms.W[ad]) {
+      armsDemo = ad; dq = []; dDone = null; $('dialog').style.display = 'none'; mode = 'play'; P.dx = 1; P.dy = 0;
+      ents.filter(e => e.kind === 'enemy' && live(e)).forEach((e, i) => { e.x = P.x + [44, 58, 72, 40][i % 4]; e.y = P.y + [-12, 14, -2, 30][i % 4]; e.hx = e.x; e.stun = 99999; e.hp = 2; });
+      const lob = Arms.W[ad].kind === 'lob', F = +(sp.get('frames') || 20);
+      pressed.fire = true; keys.fire = true;
+      for (let i = 0; i < F + (lob ? 20 : 0); i++) { frame++; if (lob && i === 20) keys.fire = false; stepPlay(); delete pressed.fire; if (!lob) keys.fire = false; }
+      keys.fire = false; mode = 'demo';   // no mode steps the world, so the picture stays on this frame
+    } }
+  // ?level=N&worlddemo=<tile x>,<tile y> stands the player there for a screenshot (saves nothing); &open=1 opens every tool barrier and sets a lantern.
+  { const sp = new URLSearchParams(location.search), wd = sp.get('worlddemo');
+    if (wd && L) { const [tx, ty] = wd.split(',').map(Number); dq = []; dDone = null; $('dialog').style.display = 'none'; mode = 'play'; P.x = tx * T + 8; P.y = ty * T + 8; P.dx = 0; P.dy = -1;
+      if (sp.get('open')) { for (const e of ents) if (e.needs) e.open = true; G.lamps.push({ x: P.x, y: P.y, t: 1e9 }); }
+      mode = 'demo'; } }
   if (jump === null && view === 'codename' && SD().codenames) { const bt = new URLSearchParams(location.search).get('beat'); namingCeremony(openMenu, openMenu, bt !== null ? { preview: true, beat: +bt } : {}); }   // ?view=codename shows the rite; &beat=N previews beat N without saving
   loop();
 })();

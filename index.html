@@ -144,9 +144,54 @@
   #menu .dxkey { font-size: 2vh; color: #9fb4d8; border: .2vh solid #4a5a80; border-radius: .6vh; padding: 0 .5vw; margin-left: .5vw; }
   #menu .dxfile { font-size: 2.2vh; color: #9fb4d8; }
   #compass { display: none; margin-top: .6vh; color: #ffd76a; font-size: 3.2vh; }
+  #arms { margin-top: .4vh; color: #ffd9a8; font-size: 2.4vh; }
+  #gear { margin-top: .4vh; color: #bfe3ff; font-size: 2.4vh; }
+  #bmap { display: none; position: absolute; right: 2vw; bottom: 2vh; width: 26vw; image-rendering: pixelated; border: .3vh solid #4aa8ff; border-radius: .8vh; background: #10182c; opacity: .92; }
   #hud { position: absolute; left: 2vw; top: 2vh; font-size: 2.8vh; text-shadow: 0 0 .6vh #000, 0 0 .6vh #000; display: none; }
   #hud .obj { color: #ffe9a8; }
   #hearts2 { color: #8fe0d2; }
+  #wallet { margin-top: .4vh; }
+  /* Money drawn in CSS: coins are round (8vh), bills are 15vh by 7vh. .mny.sm is the small size (HUD, shop rows, answer popup). */
+  .mny { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 1vh 1.6vw; vertical-align: middle; text-shadow: none; }
+  .mny .grp { display: inline-flex; align-items: center; gap: .6vw; }
+  .mny .stack { display: inline-flex; align-items: center; }
+  .mny .stack i + i { margin-left: .6vh; }
+  .mny .stack.fan i + i { margin-left: -4.5vh; }
+  .mny .stack.fan i.bill + i.bill { margin-left: -11vh; }
+  .mny .cnt, .mny .tot { font-size: 4.5vh; color: #ffe9a8; }
+  .mny .tot { color: #6fe08a; margin-left: .6vw; }
+  .mny .mnyempty { font-size: 3.4vh; color: #9fb4d8; }
+  .pc { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; font-style: normal; font-weight: bold; color: #2a2418; text-shadow: none; box-shadow: .3vh .4vh .6vh rgba(0,0,0,.5); }
+  .pc.coin { width: 8vh; height: 8vh; border-radius: 50%; font-size: 2.8vh; border: .6vh solid; }
+  .pc.bill { width: 15vh; height: 7vh; border-radius: .8vh; font-size: 3.6vh; border: .4vh solid; }
+  .pc.c1 { background: #c97b4a; border-color: #8a4a26; }
+  .pc.c5 { background: #c9ced6; border-color: #8a93a3; }
+  .pc.c10 { background: #dfe3e9; border-color: #9aa3b3; }
+  .pc.c25 { background: #d4d9e0; border-color: #7a8498; }
+  .pc.c50 { background: #e6cf7a; border-color: #a8872a; }
+  .pc.c100 { background: #9fd3a8; border-color: #3f7a4c; }
+  .pc.c200 { background: #8fcfc0; border-color: #3a7a6c; }
+  .pc.c500 { background: #b9aee0; border-color: #6a5aa0; }
+  .pc.c1000 { background: #e3c98a; border-color: #9a7a2a; }
+  .pc.c2000 { background: #a9c9e8; border-color: #4a6a9a; }
+  .pc.c5000 { background: #e0a9b0; border-color: #9a4a5a; }
+  .pc.c10000 { background: #c3a9e0; border-color: #6a4a9a; }
+  .mny.sm { gap: .6vh .8vw; }
+  .mny.sm .pc.coin { width: 4.4vh; height: 4.4vh; font-size: 1.5vh; border-width: .35vh; }
+  .mny.sm .pc.bill { width: 8vh; height: 4vh; font-size: 2vh; border-width: .3vh; }
+  .mny.sm .cnt { font-size: 2.6vh; }
+  .mny.sm .stack.fan i + i { margin-left: -2.4vh; }
+  .gaintxt { color: #6fe08a; font-size: 4.5vh; }
+  #quiz .gain { margin-top: 1vh; font-size: 3.4vh; }
+  #quiz .gain .drop { display: inline-block; animation: coindrop .6s ease-out; }
+  #quiz .money, #quiz .explain.money { display: flex; align-items: center; gap: 1.5vw; flex-wrap: wrap; }
+  @keyframes coindrop { from { transform: translateY(-5vh); opacity: 0; } to { transform: none; opacity: 1; } }
+  #menu .wbwallet { margin: 1vh 0 1.5vh; font-size: 3.4vh; }
+  #menu .wbtakes { font-size: 2.4vh; color: #c8d4ec; margin-top: .4vh; }
+  #menu .wrow { display: flex; flex-wrap: wrap; gap: 1vh 1vw; margin: 1.5vh 0; }
+  #menu .wden { padding: 1vh 1.2vw; border: .3vh solid #34405f; border-radius: .8vh; }
+  #menu .wden.sel { border-color: #ffd76a; background: #2a3a66; color: #ffd76a; }
+  .wresult .wnote.money, .wnote .mny { vertical-align: middle; }
   #prog { position: absolute; right: 2vw; top: 2vh; width: 26vw; font-size: 2.6vh; text-align: right; text-shadow: 0 0 .6vh #000, 0 0 .6vh #000; display: none; }
   #bar { height: 2.2vh; margin-top: .8vh; background: rgba(16, 22, 38, .8); border: .3vh solid #e8d9a8; border-radius: 1.4vh; overflow: hidden; }
   #barfill { height: 100%; width: 0; background: linear-gradient(#ffe08a, #e0a82a); transition: width .5s; }
@@ -154,7 +199,8 @@
 </head>
 <body>
 <div id="stage"><canvas id="c"></canvas></div>
-<div id="hud"><div id="hearts"></div><div id="hearts2"></div><div class="obj" id="obj"></div><div id="compass"></div></div>
+<div id="hud"><div id="hearts"></div><div id="hearts2"></div><div id="wallet"></div><div class="obj" id="obj"></div><div id="compass"></div><div id="gear"></div><div id="arms"></div></div>
+<canvas id="bmap"></canvas>
 <div id="prog"><div id="lvl"></div><div id="bar"><div id="barfill"></div></div><div id="mis"></div></div>
 <div id="dialog" class="panel"><div class="who"><span id="dwho"></span><span id="dtag"></span></div><div id="dtext"></div><div id="dcite"></div><div class="hint">✕ / Enter</div></div>
 <div id="quiz" class="panel"></div>
@@ -182,6 +228,7 @@
 <script src="js/tasks.js"></script>
 <script src="js/writing.js"></script>
 <script src="js/coop.js"></script>
+<script src="js/arms.js"></script>
 <script src="js/engine.js"></script>
 </body>
 </html>
