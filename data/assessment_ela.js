@@ -1,5 +1,5 @@
 // Assessment question bank (ELA) for the Archive Trials. Questions carry war: 'assessment'.
-// 160 items, 40 in each ELA skill area (see AREAS in js/learning.js): reading (3.T.T), evidence (3.T.RA, 3.T.C, 3.T.SS, 3.P),
+// 172 items (as_e_161 to as_e_172 added for six further Star Reading skills), 40 in each ELA skill area up to as_e_160 (see AREAS in js/learning.js): reading (3.T.T), evidence (3.T.RA, 3.T.C, 3.T.SS, 3.P),
 // vocabulary (3.L.V) and grammar (3.L.GC). Skill codes are grade 3 codes in research/standards/ela_social_studies_grades_3_4.json.
 // All passages are original fiction, poems, how-to texts and notices about made-up people and places; none states a sourced fact.
 // A passage shared by several items is defined once below so that the strings are identical.
@@ -11,7 +11,7 @@
   // P3: literary fable, 162 words
   const P3 = 'Pip and the Long Tunnel\n\nPip the mole wanted to dig the longest tunnel in the meadow. "I will do it all by myself," he told the other moles. "Then everyone will know I am the best digger."\n\nHis sister Fern offered to carry away the loose dirt. Old Burl offered to show him where the ground was firm. Pip shook his head. "I do not need help," he said.\n\nPip dug all day. He was too tired to pack the walls tight, and loose dirt piled up behind him. That night, part of the tunnel fell in. Pip was stuck, with only a tiny gap for air.\n\n"Help!" he squeaked.\n\nFern and Burl heard him. They dug from the other side until Pip tumbled out, dusty and ashamed.\n\nThe next morning, Pip asked them to dig with him. Together they finished the tunnel in three days. It was the longest one in the meadow, and it belonged to all of them.';
   // P4: literary poem, 96 words
-  const P4 = 'Rain on the Roof\n\nTap, tap, tap, the rain comes down,\nWashing every street in town.\nIt drums a song above my head,\nWhile I stay cozy in my bed.\n\nTap, tap, tap, I watch it fall,\nRacing down the garden wall.\nThe puddles grow, the gutters sing,\nThe clouds have brought a gift for spring.\n\nTap, tap, tap, the storm moves on,\nThe gray is going, almost gone.\nI pull my boots on, one, two, three,\nThe puddles wait outside for me.\n\nSplash, splash, splash, I jump and play,\nGlad the rain came by today.';
+  const P4 = 'Tap, Tap, Tap\n\nTap, tap, tap, the rain comes down,\nWashing every street in town.\nIt drums a song above my head,\nWhile I stay cozy in my bed.\n\nTap, tap, tap, I watch it fall,\nRacing down the garden wall.\nThe puddles grow, the gutters sing,\nThe clouds have brought a gift for spring.\n\nTap, tap, tap, the storm moves on,\nThe gray is going, almost gone.\nI pull my boots on, one, two, three,\nThe puddles wait outside for me.\n\nSplash, splash, splash, I jump and play,\nGlad the rain came by today.';
   // P5: literary poem, 101 words
   const P5 = 'My Kite\n\nI hold the string, I start to run,\nThe wind is strong today.\nMy kite leaps up to meet the sun\nAnd tugs to get away.\n\nIt dips and dives, a paper bird,\nWith ribbons for a tail.\nIt dances to a tune unheard,\nA ship without a sail.\n\nThe other kites are red and green,\nBut mine is painted gold.\nIt is the brightest ever seen,\nOr so I have been told.\n\nWhen evening comes, I reel it in,\nIts flying day is through.\nI fold its wings so soft and thin\nAnd dream of skies of blue.';
   // P6: literary story, 145 words
@@ -36,6 +36,18 @@
   const P15 = 'Riverbend Park Cleanup Day\n\nRiverbend Park needs your help! Last month\'s storm left branches on the paths and litter along the creek. Because the paths are blocked, the Saturday walking club has had to meet in a parking lot.\n\nWhen and Where\nSaturday, May 17, from 8:00 a.m. to noon. Sign in at the picnic shelter.\n\nWhat to Bring\nWear closed shoes and bring work gloves if you have them. The park will supply trash bags, rakes, and drinking water.\n\nJobs for Everyone\nAdults will carry branches to the wood pile. Children under 12 will work with a grown-up to pick up litter. Anyone who cannot lift or bend can hand out water at the shelter.\n\nVolunteers who stay until noon are invited to a free picnic lunch.';
   // P16: informational article (caption), 145 words
   const P16 = 'Room 12 Builds a Reading Nook\nfrom the Lakeview School News\n\nThe corner of Room 12 used to hold a broken shelf and a box of old posters. Now it is the most popular spot in the classroom.\n\nIn September, the students voted to turn the corner into a reading nook. First, they cleared out the clutter. Next, they wrote letters asking families for pillows and a rug. Within two weeks, they had more pillows than they could use, so they gave the extras to Room 9.\n\nThe class then made rules together. Only four readers may use the nook at a time, and shoes stay off the rug.\n\n"I used to read only when I had to," said a student named Marcus. "Now I ask to go to the nook every day."\n\nPhoto caption: Marcus and Lena read in the nook during quiet time.';
+  // P17: informational class-pet note mixing facts and opinions, about 85 words
+  const P17 = 'Our Class Hamster\n\nOur class has a hamster named Biscuit. He is about the size of a small apple, and he has golden fur. Biscuit sleeps most of the day and wakes up when the room gets quiet in the afternoon. He eats seeds, carrots, and bits of apple.\n\nI think Biscuit is the cutest animal in the whole school. Every Friday, one student takes him home for the weekend. Taking him home is the best job in Room 5. Last week, Jamal took him home, and Biscuit ran on his wheel for an hour.';
+  // P18: literary story, setting inferred (farm, winter evening), about 95 words
+  const P18 = 'One More Ride\n\nPedro zipped his jacket up to his chin. Snow squeaked under his boots as he climbed the hill behind the barn. Smoke curled from the chimney of the farmhouse below, and the cows stood close together in the shed to stay warm. Pedro\'s breath made little clouds in the air.\n\nAt the top of the hill, he sat on his sled and looked at the white fields stretching in every direction. The sun was sinking, and the sky turned pink.\n\n"One more ride," he whispered, "and then hot cocoa."';
+  // P19: literary story, setting inferred (bakery, early morning), about 95 words
+  const P19 = 'The First Customer\n\nThe bell over the door jingled as Keisha stepped inside. The shop smelled like cinnamon and warm bread. Shelves along the walls were stacked with jars of jam, and a long glass counter held rows of golden rolls.\n\nBehind the counter, a man in a white apron was sliding a tray out of a hot oven. "Good morning!" he called. "You are early. The sun is barely up."\n\nKeisha laughed and rubbed her hands together. She had walked three blocks in the dark just to be the first one there.';
+  // P20: informational article about honey bees (general facts only, checked 2026-12-17 against UDel MAAREC and ASU Ask A Biologist), about 70 words
+  const P20 = 'A Hive of Helpers\n\nHoney bees live together in a hive. A hive usually has one queen and thousands of worker bees. Worker bees collect nectar from flowers and carry it back to the hive. They also keep the hive clean and care for the young bees.\n\nBees share news by moving in special patterns called dances. A bee that finds good flowers can show the others where to go.';
+  // P21: literary fantasy story, about 90 words
+  const P21 = 'The Flying Umbrella\n\nMina\'s umbrella was no ordinary umbrella. When it rained, it lifted her off the sidewalk and carried her over the rooftops. "Higher!" she told it, and it spun in a happy circle.\n\nA flock of pigeons flew beside her, and one of them tipped its hat. "Nice weather for a ride," it said.\n\nFar below, her neighbors waved from their windows. When the rain stopped, the umbrella set her gently on her own front steps and closed itself with a sigh.';
+  // P22: literary personal narrative with sensory details, about 80 words
+  const P22 = 'Grandpa\'s Kitchen\n\nThe kitchen was full of sounds and smells. Pancakes sizzled in the pan, and the sweet smell of syrup filled the air. The kettle whistled a high, thin song.\n\nI ran my fingers over the rough wooden table and felt the warm sunlight on my arms. Grandpa handed me a pancake, and the first bite was soft, hot, and buttery. I could have stayed in that kitchen all day.';
 
   window.QUESTIONS.push(
     // ---- reading (40) ----
@@ -54,7 +66,7 @@
     { id: 'as_e_004', war: 'assessment', subject: 'ela', skill: '3.T.T.1.a', label: 'Narrative techniques', diff: 1,
       passage: P2, prompt: 'Who is telling this story?',
       choices: ['Sam, the child who lost the book', 'Mr. Okafor, the school librarian', 'the driver of the school bus', 'a narrator who is not in the story'], answer: 0,
-      explain: 'The storyteller uses the words "I" and "my," and Mr. Okafor calls the storyteller Sam. Sam is a character telling his own story.' },
+      explain: 'The storyteller uses the words "I" and "my," and Mr. Okafor calls the storyteller Sam. Sam is a character in the story and is telling it.' },
     { id: 'as_e_005', war: 'assessment', subject: 'ela', skill: '3.T.T.1.b', label: 'Characters, setting, problem and solution', diff: 2,
       passage: P2, prompt: 'How does the lost book get back to the library?',
       choices: ['Sam finds it at the bottom of the backpack.', 'Mr. Okafor finds it under a library desk.', 'The bus driver finds it and brings it in.', 'A classmate carries it to school on Friday.'], answer: 2,
@@ -298,7 +310,7 @@
       explain: 'Find the row that begins "6 books" and read across: "6 books | a pencil pouch."' },
     { id: 'as_e_065', war: 'assessment', subject: 'ela', skill: '3.T.C.1.a', label: 'Author\'s purpose and audience', diff: 3,
       passage: P12, prompt: 'What is the main purpose of this notice?',
-      choices: ['to explain why reading is good for children', 'to list the rules for using the Oak Room', 'to tell a story about a summer at the library', 'to get children to join the club and explain it'], answer: 3,
+      choices: ['to explain why reading is good for children', 'to list the rules for using the Oak Room', 'to tell a story about a summer at the library', 'to invite children to join the club and tell how it works'], answer: 3,
       explain: 'The notice begins "Join the Summer Reading Club!" and then tells how the club works, the prizes and the events.' },
     { id: 'as_e_066', war: 'assessment', subject: 'ela', skill: '3.T.C.2.c', label: 'Context of a text', diff: 2,
       passage: P12, prompt: 'When was this notice most likely posted at the library?',
@@ -612,8 +624,8 @@
       explain: '"We wanted to swim" and "the pool was closed" are both complete sentences. The comma goes before the joining word "but."' },
     { id: 'as_e_143', war: 'assessment', subject: 'ela', skill: '3.L.GC.1.25', label: 'Commas in compound sentences', diff: 3,
       prompt: 'Which sentence needs a comma before the word "and"?',
-      choices: ['Ana packed apples and grapes.', 'The dog barked and ran away.', 'We sang and danced all night.', 'The bell rang and the students lined up.'], answer: 3,
-      explain: 'Use a comma before "and" when it joins two complete sentences. "The bell rang" and "the students lined up" each have their own subject and verb.' },
+      choices: ['Ana packed red apples and green grapes in her lunch box.', 'The little brown dog barked twice and ran down the street.', 'We sang our favorite songs and danced around the room.', 'The school bell rang at noon and all of the students lined up.'], answer: 3,
+      explain: 'Use a comma before "and" when it joins two complete sentences. "The school bell rang at noon" and "all of the students lined up" each have their own subject and verb.' },
     { id: 'as_e_144', war: 'assessment', subject: 'ela', skill: '3.L.GC.1.26', label: 'Hyphens at line breaks', diff: 2,
       prompt: 'A writer runs out of room at the end of a line and must split the word "basket." What is the correct way to divide it?',
       choices: ['bas-ket', 'ba-sket', 'bask-et', 'b-asket'], answer: 0,
@@ -648,11 +660,11 @@
       explain: 'Quotation marks go around only the words Leo says. His question mark stays inside the quotation marks.' },
     { id: 'as_e_152', war: 'assessment', subject: 'ela', skill: '3.L.GC.2.a', label: 'Simple, compound and complex sentences', diff: 1,
       prompt: 'Which group of words is a complete sentence?',
-      choices: ['The dog ran across the yard.', 'Ran across the yard.', 'The big brown dog.', 'Because the dog ran.'], answer: 0,
+      choices: ['The dog ran across the yard.', 'Ran across the big green yard.', 'The big brown dog with the red collar.', 'Because the dog ran across the yard.'], answer: 0,
       explain: 'A complete sentence has a subject (the dog) and a verb (ran) and tells a whole thought.' },
     { id: 'as_e_153', war: 'assessment', subject: 'ela', skill: '3.L.GC.2.a', label: 'Simple, compound and complex sentences', diff: 3,
       prompt: 'Which of these is a compound sentence?',
-      choices: ['I like apples and pears.', 'My brother and I like apples.', 'I like apples, and my brother likes pears.', 'After lunch, I ate an apple.'], answer: 2,
+      choices: ['I like crunchy apples and sweet green pears.', 'My brother and I both like apples and pears.', 'I like apples, and my brother likes pears.', 'When lunch was over, I ate a crunchy apple.'], answer: 2,
       explain: 'A compound sentence is two complete sentences joined by a comma and a word such as "and." "I like apples" and "my brother likes pears" can each stand alone.' },
     { id: 'as_e_154', war: 'assessment', subject: 'ela', skill: '3.L.GC.2.a', label: 'Simple, compound and complex sentences', diff: 3,
       prompt: 'Which sentence is a run-on that should be fixed?',
@@ -682,5 +694,55 @@
       prompt: 'Which word best completes the sentence to give the reader the clearest picture?\nThe ___ kitten shivered in the rain.',
       choices: ['nice', 'fine', 'good', 'soaked'], answer: 3,
       explain: 'A precise describing word helps the reader see what is happening. "Soaked" shows that the kitten is very wet, which fits "shivered in the rain."' },
+
+    // ---- added: Star Reading grade 3 skills not covered above (as_e_161 to as_e_172) ----
+    { id: 'as_e_161', war: 'assessment', subject: 'ela', skill: '3.T.T.3.a', label: 'Opinion and supporting reasons', diff: 1,
+      passage: P17, prompt: 'Which sentence about Biscuit is an opinion?',
+      choices: ['Biscuit eats seeds, carrots, and bits of apple.', 'I think Biscuit is the cutest animal in the whole school.', 'Every Friday, one student takes him home for the weekend.', 'Biscuit sleeps most of the day and wakes up in the afternoon.'], answer: 1,
+      explain: 'An opinion tells what someone thinks or feels, and the words "I think" and "cutest" show that. The other sentences tell things that can be checked.' },
+    { id: 'as_e_162', war: 'assessment', subject: 'ela', skill: '3.T.T.3.a', label: 'Opinion and supporting reasons', diff: 2,
+      passage: P17, prompt: 'Which sentence about Biscuit is a fact that can be checked?',
+      choices: ['Biscuit is the cutest animal in the whole school.', 'Taking Biscuit home is the best job in Room 5.', 'Biscuit has the prettiest fur of any hamster.', 'Last week, Jamal took Biscuit home for the weekend.'], answer: 3,
+      explain: 'You can check whether Jamal took Biscuit home last week. "Cutest," "best," and "prettiest" tell what someone thinks, so they are opinions.' },
+    { id: 'as_e_167', war: 'assessment', subject: 'ela', skill: '3.T.T.1.b', label: 'Characters, setting, problem and solution', diff: 1,
+      passage: P18, prompt: 'Where and when does this story take place?',
+      choices: ['in a city park on a hot summer morning', 'at a beach on a windy spring afternoon', 'on a farm on a cold winter evening', 'in a school gym on a rainy fall day'], answer: 2,
+      explain: 'The barn, the cows, and the farmhouse show the place is a farm. The snow, breath that makes little clouds, and a sinking sun show it is a winter evening.' },
+    { id: 'as_e_168', war: 'assessment', subject: 'ela', skill: '3.T.T.1.b', label: 'Characters, setting, problem and solution', diff: 2,
+      passage: P19, prompt: 'Where is Keisha, and what time of day is it?',
+      choices: ['at a bakery late at night', 'at a bakery in the early morning', 'at a grocery store at noon', 'at a diner in the late afternoon'], answer: 1,
+      explain: 'The smell of bread, the rolls, the oven, and the baker in an apron show a bakery. The sun is barely up and Keisha walked in the dark, so it is early morning.' },
+    { id: 'as_e_163', war: 'assessment', subject: 'ela', skill: '3.L.V.3.b', label: 'Homophones, synonyms and antonyms', diff: 1,
+      prompt: 'Choose the word that completes the word pair.\nHot is to cold as up is to ___.',
+      choices: ['down', 'high', 'above', 'climb'], answer: 0,
+      explain: 'Hot and cold are opposites. The opposite of up is down.' },
+    { id: 'as_e_164', war: 'assessment', subject: 'ela', skill: '3.L.V.3.b', label: 'Homophones, synonyms and antonyms', diff: 3,
+      prompt: 'Choose the word that completes the word pair.\nBrave is to cowardly as generous is to ___.',
+      choices: ['kind', 'giving', 'selfish', 'clever'], answer: 2,
+      explain: 'Brave and cowardly are opposites. The opposite of generous is selfish. Kind and giving mean almost the same as generous.' },
+    { id: 'as_e_165', war: 'assessment', subject: 'ela', skill: '3.L.V.3.c', label: 'Shades of meaning', diff: 2,
+      prompt: 'All of these words can describe a thin person. Which word gives the most positive feeling?',
+      choices: ['slender', 'scrawny', 'bony', 'skinny'], answer: 0,
+      explain: '"Slender" sounds graceful and pleasant. "Scrawny" and "bony" sound unhealthy, and "skinny" sounds less kind than "slender."' },
+    { id: 'as_e_166', war: 'assessment', subject: 'ela', skill: '3.L.V.3.c', label: 'Shades of meaning', diff: 3,
+      prompt: 'Mr. Dale does not like to spend money. Which word describing him would make a reader think badly of him?',
+      choices: ['thrifty', 'careful', 'wise', 'cheap'], answer: 3,
+      explain: '"Cheap" has a negative feeling. It suggests he will not spend money even when he should. "Thrifty," "careful," and "wise" have a good feeling.' },
+    { id: 'as_e_169', war: 'assessment', subject: 'ela', skill: '3.P.AC.3.a', label: 'Genre and its features', diff: 2,
+      passage: P20, prompt: 'How can you tell that this passage is nonfiction?',
+      choices: ['It has a rhyming pattern.', 'It has a character who solves a problem.', 'It has animals that talk and think.', 'It gives true facts about a real topic.'], answer: 3,
+      explain: 'Nonfiction tells true information about the real world. This passage explains how real bees live and work, with no made-up characters or story.' },
+    { id: 'as_e_170', war: 'assessment', subject: 'ela', skill: '3.P.AC.3.a', label: 'Genre and its features', diff: 3,
+      passage: P21, prompt: 'Which detail shows that this story is fantasy and not realistic fiction?',
+      choices: ['An umbrella carries a girl over rooftops.', 'Neighbors wave from their windows.', 'Rain falls on the sidewalk.', 'Pigeons fly together in a flock.'], answer: 0,
+      explain: 'An umbrella cannot carry a person through the air in real life, so this detail is fantasy. The other details could really happen.' },
+    { id: 'as_e_171', war: 'assessment', subject: 'ela', skill: '3.T.T.1.a', label: 'Narrative techniques', diff: 1,
+      passage: P22, prompt: 'Which words from the passage help you imagine a sound?',
+      choices: ['the rough wooden table', 'the sweet smell of syrup', 'pancakes sizzled in the pan', 'the warm sunlight on my arms'], answer: 2,
+      explain: '"Sizzled" is the sound the pancakes make in the hot pan. The other choices appeal to touch and smell.' },
+    { id: 'as_e_172', war: 'assessment', subject: 'ela', skill: '3.T.T.1.a', label: 'Narrative techniques', diff: 3,
+      passage: P22, prompt: 'Which words from the passage appeal to the sense of taste?',
+      choices: ['the kettle whistled a high, thin song', 'the first bite was soft, hot, and buttery', 'felt the warm sunlight on my arms', 'the sweet smell of syrup filled the air'], answer: 1,
+      explain: 'The first bite of the pancake tells how it tastes and feels in the mouth. The other choices are about sound, touch, and smell.' },
   );
 })();
