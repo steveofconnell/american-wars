@@ -46,7 +46,7 @@ window.LEVELS.push({
       after: [{ who: 'Cook', text: 'Supper is at six.' }] },
     g: { kind: 'barrier', requires: 'drill', locked: ['The gate is shut. Captain Reed has the key.'] },
     e: { kind: 'enemy', hp: 2, look: { coat: '#b8b8b8', hat: '#c33', pants: '#444' } },
-    i: { kind: 'item', flag: 'map', lines: ['You found the map case! The Red Caps practice team guards the field. A beanbag sends them back to their side.'] },
+    i: { kind: 'item', flag: 'map', lines: ['You found the map case! The English redcoats guard the field. A beanbag sends them back to their side.'] },
     x: { kind: 'exit' },
   },
 });
