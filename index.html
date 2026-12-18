@@ -146,6 +146,7 @@
   #compass { display: none; margin-top: .6vh; color: #ffd76a; font-size: 3.2vh; }
   #hud { position: absolute; left: 2vw; top: 2vh; font-size: 2.8vh; text-shadow: 0 0 .6vh #000, 0 0 .6vh #000; display: none; }
   #hud .obj { color: #ffe9a8; }
+  #hearts2 { color: #8fe0d2; }
   #prog { position: absolute; right: 2vw; top: 2vh; width: 26vw; font-size: 2.6vh; text-align: right; text-shadow: 0 0 .6vh #000, 0 0 .6vh #000; display: none; }
   #bar { height: 2.2vh; margin-top: .8vh; background: rgba(16, 22, 38, .8); border: .3vh solid #e8d9a8; border-radius: 1.4vh; overflow: hidden; }
   #barfill { height: 100%; width: 0; background: linear-gradient(#ffe08a, #e0a82a); transition: width .5s; }
@@ -153,7 +154,7 @@
 </head>
 <body>
 <div id="stage"><canvas id="c"></canvas></div>
-<div id="hud"><div id="hearts"></div><div class="obj" id="obj"></div><div id="compass"></div></div>
+<div id="hud"><div id="hearts"></div><div id="hearts2"></div><div class="obj" id="obj"></div><div id="compass"></div></div>
 <div id="prog"><div id="lvl"></div><div id="bar"><div id="barfill"></div></div><div id="mis"></div></div>
 <div id="dialog" class="panel"><div class="who"><span id="dwho"></span><span id="dtag"></span></div><div id="dtext"></div><div id="dcite"></div><div class="hint">✕ / Enter</div></div>
 <div id="quiz" class="panel"></div>
@@ -180,6 +181,7 @@
 <script src="audio/dad/manifest.js"></script>
 <script src="js/tasks.js"></script>
 <script src="js/writing.js"></script>
+<script src="js/coop.js"></script>
 <script src="js/engine.js"></script>
 </body>
 </html>

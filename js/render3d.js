@@ -6,7 +6,7 @@
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const camera = new THREE.PerspectiveCamera(42, 16 / 9, .1, 120);
-  let scene, sun, water, playerM, meshes = new Map(), shotPool = [], marker, clouds = [], size = '';
+  let scene, sun, water, playerM, player2M = null, meshes = new Map(), shotPool = [], marker, clouds = [], size = '';
   const rnd = (x, y, s) => { const n = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return n - Math.floor(n); };
   const mat = (color, o) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 1, flatShading: true }, o));
 
@@ -57,7 +57,7 @@
   function build(L, map, ents) {
     const th = Object.assign({ sky: 0x9fd0ef, grass: 0x5a9a44, dirt: 0xa58454, road: 0xc0aa80, floor: 0x9a8466, wall: 0x7a5a3c, leaf: 0x2f7332, sand: 0xd9c48e, snow: 0xf2f4f8, paved: 0x8c8e92, mud: 0x6e5a40, house: 0xb9a48a, roof: 0x7a3f32, rock: 0x8c8c86, water: 0x3f86c4, sun: 0xfff2d6 }, L.theme);
     scene = new THREE.Scene(); scene.background = new THREE.Color(th.sky); scene.fog = new THREE.Fog(th.sky, 20, 48);
-    meshes = new Map(); shotPool = []; clouds = [];
+    meshes = new Map(); shotPool = []; clouds = []; player2M = null;
     scene.add(new THREE.HemisphereLight(0xdfeeff, 0x566a3a, .6));
     sun = new THREE.DirectionalLight(th.sun, 1.05); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 60 }); sun.shadow.bias = -.0005;
@@ -124,8 +124,13 @@
   function draw(st) {
     if (!scene) return;
     fit();
-    const { P, ents, shots, flags, frame } = st, px = P.x / T, pz = P.y / T, t = frame / 60;
+    const { P, ents, shots, flags, frame } = st, px = P.x / T, pz = P.y / T, t = frame / 60, fx = (st.focus || P).x / T, fz = (st.focus || P).y / T;
     animate(playerM, px, pz, P.dx, P.dy); playerM.visible = !(P.inv > 0 && (frame >> 2) % 2);
+    // Player 2 (co-op): the same model in another coat, built when it joins and removed when it leaves.
+    const P2 = st.P2;
+    if (P2 && !player2M) { player2M = person(P2.look); scene.add(player2M); }
+    if (!P2 && player2M) { scene.remove(player2M); player2M = null; }
+    if (P2) { animate(player2M, P2.x / T, P2.y / T, P2.dx, P2.dy); player2M.visible = P2.out === 0 && !(P2.inv > 0 && (frame >> 2) % 2); }
     for (const [e, m] of meshes) {
       if (!ents.includes(e)) { scene.remove(m); meshes.delete(e); continue; }
       m.visible = !e.appears || !!flags[e.appears]; if (!m.visible) continue;
@@ -145,10 +150,10 @@
     pos.needsUpdate = true;
     for (const c of clouds) { c.position.x += .004; if (c.position.x > 60) c.position.x = -20; }
 
-    const want = new THREE.Vector3(px, 7.2, pz + 7.6);
+    const want = new THREE.Vector3(fx, 7.2, fz + 7.6);
     if (camera.position.y < 0) camera.position.copy(want); else camera.position.lerp(want, .08);
     camera.lookAt(camera.position.x, .6, camera.position.z - 7.2);
-    sun.target.position.set(px, 0, pz); sun.position.set(px + 9, 16, pz + 6);
+    sun.target.position.set(fx, 0, fz); sun.position.set(fx + 9, 16, fz + 6);
     renderer.render(scene, camera);
   }
   window.R3D = { build, draw };
