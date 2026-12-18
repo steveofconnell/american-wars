@@ -157,8 +157,52 @@
     return { bank, gens };
   }
 
+  // ---- Dad's recorded letters ----
+  // Two sources, both keyed by dadKey(text): 'd' + 32-bit FNV-1a (hex) over 'dad' + '\u001f' + the letter exactly as
+  // written, with {name} unfilled. Changed words give a new key, so they never play an old clip.
+  // 1. Clips in the game files: window.DAD in audio/dad/manifest.js maps key -> 'audio/dad/dad_NN.m4a' (LEVEL_FORMAT.md).
+  // 2. Takes recorded in Dad's Dispatch: this browser's IndexedDB only (database 'studygame_dad', store 'recordings'),
+  //    never in the save (localStorage) or the report/backup file, so restore() and reset() leave them alone. Each take
+  //    is also downloaded as a file for the game files. The record keeps its text, and playback requires it to match.
+  // The cache is filled once at load, so the game can look a recording up at the moment a letter is shown.
+  const DAD_DB = 'studygame_dad', DAD_STORE = 'recordings', dadCache = new Map(); let dadDb = null, dadSettled = false;
+  const dadKey = text => { const s = 'dad\u001f' + String(text); let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return 'd' + ('00000000' + h.toString(16)).slice(-8); };
+  const idbReq = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  const dadTx = fn => dadReady.then(() => new Promise((ok, no) => {   // waits for storage to open
+    if (!dadDb) return no(new Error('no storage'));
+    const tx = dadDb.transaction(DAD_STORE, 'readwrite'); fn(tx.objectStore(DAD_STORE)); tx.oncomplete = () => ok(true); tx.onerror = tx.onabort = () => no(tx.error);
+  }));
+  const dadReady = (() => {
+    try {
+      if (typeof indexedDB === 'undefined' || !indexedDB) return Promise.resolve(false);
+      const r = indexedDB.open(DAD_DB, 1); r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(DAD_STORE)) r.result.createObjectStore(DAD_STORE, { keyPath: 'key' }); };
+      return idbReq(r).then(db => { dadDb = db; return idbReq(db.transaction(DAD_STORE).objectStore(DAD_STORE).getAll()); })
+        .then(rows => { for (const x of rows || []) if (x && x.key && x.blob) dadCache.set(x.key, x); return true; }).catch(() => false);
+    } catch (e) { return Promise.resolve(false); }
+  })().then(v => { dadSettled = true; return v; });
+  const Dad = {
+    ready: dadReady,
+    available: () => !!dadDb,
+    loaded: () => dadSettled,   // false for a moment after the page opens, while the takes are read from storage
+    key: dadKey,
+    has: key => dadCache.has(key),
+    get: key => dadCache.get(key) || null,
+    // The recording for a letter as written, or null. The stored words must match the letter's words exactly.
+    forText(text) { const r = dadCache.get(dadKey(text)); return r && r.text === String(text) ? r : null; },
+    list: () => [...dadCache.values()].sort((a, b) => a.t - b.t),
+    put(text, kind, blob, source) {
+      const rec = { key: dadKey(text), text: String(text), kind: kind || 'any', type: blob.type || 'audio/webm', blob, source: source || 'mic', t: Date.now() };
+      return dadTx(st => st.put(rec)).then(() => { dadCache.set(rec.key, rec); return rec; });
+    },
+    del(key) { return dadTx(st => st.delete(key)).then(() => { dadCache.delete(key); return true; }); },
+    // A letter's words changed and the parent chose to keep the recording: it moves to the new words.
+    move(oldText, newText, kind) { const r = Dad.forText(oldText); if (!r) return Promise.resolve(null); return Dad.put(newText, kind || r.kind, r.blob, r.source).then(rec => Dad.del(r.key).then(() => rec)); },
+    // A clip in the game files (audio/dad/manifest.js) for a letter as written, or null.
+    fileFor(text) { const m = typeof window !== 'undefined' && window.DAD; return (m && m[dadKey(text)]) || null; },
+  };
+
   const Learn = {
-    AREAS, areaOf, areaStats, gradeStatus, gradeReached,
+    AREAS, areaOf, areaStats, gradeStatus, gradeReached, dad: Dad,
     // Choose the one skill area a stage will work on: the weakest area that this stage has enough questions for.
     // Areas served in the last few stages are pushed back so that he is not given the same area every time.
     pickArea(spec) {

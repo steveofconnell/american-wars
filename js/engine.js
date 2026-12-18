@@ -15,6 +15,8 @@
   addEventListener('keydown', e => {
     const tag = e.target && e.target.tagName;
     if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;   // typing a letter on the parent screen
+    // Dad's Dispatch, one letter open: Space records or stops, Enter keeps the take, Backspace redoes it, P plays it.
+    if (mode === 'menu' && M.view === 'dadone' && DX_KEYS.includes(e.code) && !e.metaKey && !e.ctrlKey && !e.altKey) { if (!e.repeat) pressed['raw' + e.code] = true; e.preventDefault(); return; }
     // Parent screen: hold Shift and type P A R E N T (see LEVEL_FORMAT.md). Shifted letters do nothing else in the game.
     if (e.shiftKey && /^Key[A-Z]$/.test(e.code) && !e.metaKey && !e.ctrlKey && !e.altKey) {
       secret = (secret + e.code[3]).slice(-6); if (secret === 'PARENT') { secret = ''; pressed.parent = true; }
@@ -87,7 +89,7 @@
   function letter(kind) {
     if (kind === 'hard') { if (Date.now() - hardAt < 180000) return []; hardAt = Date.now(); }   // at most one every three minutes
     const lt = Learn.pickLetter(kind, (SD().letters || {})[kind]);
-    return lt ? [{ who: 'A letter from Dad', text: lt.text, letter: true }] : [];
+    return lt ? [{ who: 'A letter from Dad', text: lt.text, letter: true }] : [];   // text unfilled: Dad's recording is found by these words
   }
   // {name}: the short codename (adjective and animal); {fullname}: the whole codename. "Scout" until one is chosen.
   const fill = s => String(s || '').replace(/\{name\}/g, Learn.codeShort() || 'Scout').replace(/\{fullname\}/g, Learn.codeFull() || 'Scout');
@@ -121,12 +123,38 @@
   }
   let voiceClip = null;
   const voiceOn = () => Learn.setting('voices', true) !== false;
-  const SPEEDS = [1, 1.5, 2], voiceSpeed = () => { const v = Learn.setting('voiceSpeed', 1.5); return SPEEDS.includes(v) ? v : 1.5; };
-  function stopVoice() { try { if (voiceClip) { voiceClip.pause(); voiceClip = null; } } catch (e) { voiceClip = null; } }
+  const SPEEDS = [1, 1.25, 1.5, 2], voiceSpeed = () => { const v = Learn.setting('voiceSpeed', 1.25); return SPEEDS.includes(v) ? v : 1.25; };
+  let voiceUrl = null;
+  function stopVoice() {
+    try { if (voiceClip) voiceClip.pause(); } catch (e) {}
+    voiceClip = null;
+    if (voiceUrl) { try { URL.revokeObjectURL(voiceUrl); } catch (e) {} voiceUrl = null; }
+  }
+  // Dad's own voice (a take recorded in this browser, or a clip in audio/dad/ listed in audio/dad/manifest.js) always
+  // plays at normal speed: the Voice speed setting is for the computer voices only.
+  function playDad(src, blob) {
+    stopVoice();
+    try {
+      if (typeof Audio === 'undefined' || !(src || blob)) return null;
+      if (blob) { voiceUrl = URL.createObjectURL(blob); src = voiceUrl; }
+      const a = new Audio(src); voiceClip = a;
+      a.defaultPlaybackRate = 1; a.playbackRate = 1;
+      const p = a.play(); if (p && p.catch) p.catch(() => {});
+      return a;
+    } catch (e) { voiceClip = null; return null; }
+  }
   function playVoice(line) {
     stopVoice();
     try {
-      if (!voiceOn() || typeof Audio === 'undefined' || !window.VOICE) return;
+      if (!voiceOn() || typeof Audio === 'undefined') return;
+      if (line.letter) {   // a take recorded in this browser comes first, then a clip in the game files; with neither the letter is silent
+        // The first letter of a visit can show before the takes are read from storage: it plays once they are, if still shown.
+        if (!Learn.dad.loaded()) { Learn.dad.ready.then(() => { if (mode === 'dialog' && dq[0] === line) playVoice(line); }); return; }
+        const mine = Learn.dad.forText(line.text), file = Learn.dad.fileFor(line.text);
+        if (mine || file) playDad(file, mine && mine.blob);
+        return;
+      }
+      if (!window.VOICE) return;
       const src = window.VOICE[voiceHash(line.who, line.text)]; if (!src) return;
       const a = new Audio(src); voiceClip = a;
       a.preservesPitch = true; a.playbackRate = voiceSpeed();   // the clips are recorded at normal pace; the speed is a setting
@@ -373,6 +401,7 @@
   const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   function renderMenu() {
     const el = $('menu'); el.style.display = 'block'; el.scrollTop = 0;
+    el.className = 'panel' + (M.view === 'dispatch' || M.view === 'dadone' ? ' dx' : '');   // Dad's Dispatch uses a wider panel
     if (M.view === 'report') {
       const rows = Learn.report(), ses = Learn.sessions(), miss = Learn.misses(20), fl = Learn.flagged();
       const areaRows = list => list.filter(a => a.n).map(a => `<tr><td>${esc(a.name)}</td><td>${esc(a.ga)}</td><td>${a.recentC} of last ${a.recentN}</td><td>${a.c} of ${a.n}</td><td>${a.rating ? stars(a.rating) + ' ' : ''}${a.label}</td></tr>`).join('');
@@ -410,6 +439,8 @@
     }
     if (M.view === 'parent') return renderParent(el);
     if (M.view === 'letter') return renderLetter(el);
+    if (M.view === 'dispatch') return renderDispatch(el);
+    if (M.view === 'dadone') return renderDadOne(el);
     const items = [...window.LEVELS.map((l, i) => ({ act: 'level', i, text: `${l.title}${l.year ? '  ·  ' + l.year : ''}${Learn.levelDone(l.id) ? '  ✓' : ''}`, locked: !unlocked(i) })),
       { act: 'report', text: 'Progress report' }, { act: 'journal', text: 'Field journal' }, { act: 'story', text: 'The story so far' }, { act: 'roll', text: 'Roll of Scouts' },
       { act: 'restore', text: 'Restore progress from a backup file' }, { act: 'voices', text: 'Voices: ' + (voiceOn() ? 'on' : 'off') }, { act: 'voiceSpeed', text: 'Voice speed: ' + voiceSpeed() + 'x' },
@@ -454,6 +485,8 @@
   function stepMenu() {
     if (M.view === 'workbench') return stepWorkbench();
     if (M.view === 'parent') return stepParent();
+    if (M.view === 'dispatch') return stepDispatch();
+    if (M.view === 'dadone') return stepDadOne();
     if (M.view === 'letter') { if (hit('b') || hit('start')) closeLetter(); return; }   // the letter editor is typed and clicked; ○ cancels
     if (M.view !== 'main') {
       const el = $('menu');
@@ -485,44 +518,245 @@
   // Sets or changes the codename and holds a parent's own letters. Everything here lives only in the save.
   const WHEN = { any: 'Any time', start: 'Start of a chapter', return: 'Coming back to the game', hard: 'After a hard stage', done: 'Level finished' };
   function openParent() { stopVoice(); $('dialog').style.display = 'none'; $('hud').style.display = $('prog').style.display = 'none'; mode = 'menu'; M = { sel: 0, view: 'parent', psel: 0 }; renderMenu(); }
-  const parentItems = () => [{ act: 'code' }, { act: 'new' }, ...Learn.notes().map((n, i) => ({ act: 'edit', i })), { act: 'leave' }];
+  const parentItems = () => [{ act: 'code' }, { act: 'dispatch' }, { act: 'new' }, ...Learn.notes().map((n, i) => ({ act: 'edit', i })), { act: 'leave' }];
   function renderParent(el) {
-    const its = parentItems(), full = Learn.codeFull(), L0 = SD().letters || {};
+    const its = parentItems(), full = Learn.codeFull(), L0 = SD().letters || {}, rk = dadRank();
     const text = it => it.act === 'code' ? `Codename: <b>${full ? esc(full) : 'not chosen yet'}</b>   (✕ choose ${full ? 'a new one' : 'it now'})`
+      : it.act === 'dispatch' ? `🎙 Dad's Dispatch: record your voice for the letters   <span class="when">${rk.done} of ${rk.total} recorded · ${esc(rk.name)}</span>`
       : it.act === 'new' ? '✎ Write a new letter' : it.act === 'leave' ? 'Leave the parent screen'
       : (n => `<span class="when">${esc(WHEN[n.when] || WHEN.any)}</span> ${esc(n.text.length > 90 ? n.text.slice(0, 90) + '…' : n.text)}`)(Learn.notes()[it.i]);
-    el.innerHTML = '<h1>Parent screen</h1><div class="sub">For grown-ups. ↑ ↓ choose · ✕ select · ○ leave. The codename and your letters are kept only in this browser\'s save and in backup files. Your letters are shown in place of the built-in ones. Type {name} in a letter to put in the codename.</div>' +
+    el.innerHTML = '<h1>Parent screen</h1><div class="sub">For grown-ups. ↑ ↓ choose · ✕ select · ○ leave. The codename and your letters are kept only in this browser\'s save and in backup files. Recordings made in Dad\'s Dispatch play only in this browser until their files are added to the game. Your letters are shown in place of the built-in ones. Type {name} in a letter to put in the codename.</div>' +
       its.map((it, i) => `<div class="item pitem${i === M.psel ? ' sel' : ''}">${text(it)}</div>`).join('') +
       '<h2>Built-in letters (used when you have written none for that moment)</h2>' +
       Object.keys(L0).map(k => `<div class="card"><b>${esc(WHEN[k] || k)}</b><br>${L0[k].map(t => esc(fill(t))).join('<br>')}</div>`).join('');
-    const cur = el.querySelectorAll ? el.querySelectorAll('.pitem')[M.psel] : null; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
+    const rows = el.querySelectorAll ? el.querySelectorAll('.pitem') : [];
+    rows.forEach && rows.forEach((d, i) => { d.onclick = () => { M.psel = i; parentAct(); }; });   // the mouse works here too
+    const cur = rows[M.psel]; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
   }
   function stepParent() {
     const its = parentItems(), n = its.length;
     if (hit('up')) { M.psel = (M.psel + n - 1) % n; renderMenu(); }
     if (hit('down')) { M.psel = (M.psel + 1) % n; renderMenu(); }
     if (hit('b') || hit('start')) { M = { sel: 0, view: 'main' }; renderMenu(); return; }
-    if (hit('a')) {
-      const it = its[M.psel];
-      if (it.act === 'code') { const back = () => { mode = 'menu'; M.view = 'parent'; $('hud').style.display = $('prog').style.display = 'none'; renderMenu(); }; namingCeremony(back, back); }
+    if (hit('a')) parentAct();
+  }
+  function parentAct() {
+    {
+      const it = parentItems()[M.psel]; if (!it) return;
+      if (it.act === 'dispatch') openDispatch();
+      else if (it.act === 'code') { const back = () => { mode = 'menu'; M.view = 'parent'; $('hud').style.display = $('prog').style.display = 'none'; renderMenu(); }; namingCeremony(back, back); }
       else if (it.act === 'new') { M.view = 'letter'; M.edit = null; renderMenu(); }
       else if (it.act === 'edit') { M.view = 'letter'; M.edit = it.i; renderMenu(); }
       else { M = { sel: 0, view: 'main' }; renderMenu(); }
     }
   }
   function renderLetter(el) {
-    const n = M.edit != null ? Learn.notes()[M.edit] : null;
+    const n = M.edit != null ? Learn.notes()[M.edit] : null, take = n ? Learn.dad.forText(n.text) : null;
     el.innerHTML = `<h1>${n ? 'Change a letter' : 'New letter'}</h1><div class="sub">Type with the keyboard. Ctrl + Enter saves, Esc cancels (or ○ on the controller). Saving an empty letter deletes it.</div>` +
       '<textarea id="ltext" rows="6"></textarea><div class="lrow">Show it: <select id="lwhen">' + Object.keys(WHEN).map(k => `<option value="${k}">${WHEN[k]}</option>`).join('') + '</select></div>' +
-      `<div class="lrow"><button id="lsave">Save</button> <button id="lcancel">Cancel</button>${n ? ' <button id="ldel">Delete this letter</button>' : ''}</div>`;
+      `<div class="lrow" id="lbtns"><button id="lsave">Save</button> <button id="lcancel">Cancel</button>${n ? ` <button id="ldel">Delete this letter${take ? ' and its recording' : ''}</button>` : ''}</div>` +
+      '<div class="lrow dxwarn" id="lwarn" style="display:none"></div>';
     const ta = $('ltext'), wh = $('lwhen');
     ta.value = n ? n.text : ''; wh.value = n ? (n.when || 'any') : 'any';
-    const keep = () => { Learn.saveNote(M.edit, ta.value, wh.value); closeLetter(); };
-    $('lsave').onclick = keep; $('lcancel').onclick = closeLetter; if (n) $('ldel').onclick = () => { Learn.deleteNote(M.edit); closeLetter(); };
+    // A recording belongs to the words it was made for. Changing the words never carries it over by itself:
+    // a take recorded in this browser moves only if the parent chooses so; a clip in the game files stops playing.
+    const used = t => dadLetters().filter(x => x.text === t).length;   // the same words in another letter keep the recording
+    const keep = () => {
+      const old = n ? n.text : null, nu = String(ta.value || '').trim(), when = wh.value;
+      const tk = old != null && nu !== old && used(old) <= 1 ? Learn.dad.forText(old) : null;
+      const clip = old != null && nu !== old && Learn.dad.fileFor(old);
+      if (!nu) { Learn.saveNote(M.edit, nu, when); if (tk) Learn.dad.del(tk.key).catch(() => {}); return closeLetter(); }
+      if (!tk && !clip) { Learn.saveNote(M.edit, nu, when); return closeLetter(); }
+      const w = $('lwarn'); w.style.display = 'block'; $('lbtns').style.display = 'none';
+      w.innerHTML = (tk ? 'This letter has your recorded voice for the old words. A recording does not follow changed words by itself. ' : '') +
+        (clip ? `The game files hold a clip for the old words (${esc(clip)}). It will not play for the new words until you record them. ` : '') +
+        (tk ? '<br><button id="lkeeprec">Keep my recording for the new words</button> <button id="ldroprec">Delete the recording</button> ' : '<br><button id="lsaveanyway">Save the new words</button> ') +
+        '<button id="lbackedit">Keep editing</button>';
+      const done = () => { Learn.saveNote(M.edit, nu, when); closeLetter(); };
+      if (tk) { $('lkeeprec').onclick = () => Learn.dad.move(old, nu, when).catch(() => {}).then(done); $('ldroprec').onclick = () => Learn.dad.del(tk.key).catch(() => {}).then(done); }
+      else $('lsaveanyway').onclick = done;
+      $('lbackedit').onclick = () => { w.style.display = 'none'; $('lbtns').style.display = 'block'; if (ta.focus) ta.focus(); };
+    };
+    $('lsave').onclick = keep; $('lcancel').onclick = closeLetter;
+    if (n) $('ldel').onclick = () => { const k = take && used(n.text) <= 1 ? take.key : null; Learn.deleteNote(M.edit); if (k) Learn.dad.del(k).catch(() => {}); closeLetter(); };
     ta.onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); keep(); } else if (e.key === 'Escape') { e.preventDefault(); closeLetter(); } };
     if (ta.focus) setTimeout(() => ta.focus(), 0);
   }
   function closeLetter() { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); M.view = 'parent'; M.edit = null; M.psel = Math.min(M.psel, parentItems().length - 1); renderMenu(); }
+
+  // ---------- Dad's Dispatch: record Dad's voice for each letter (parent screen; ?view=dispatch opens it directly) ----------
+  // Works on any computer with a microphone, with no codename or game progress, and writes nothing to the game save.
+  // A kept take is kept in this browser (Learn.dad, IndexedDB) so it plays here at once, and is downloaded as
+  // dad_NN.<ext> (NN = 01 to 18 in story.js order) to be added to the game files: audio/dad/ and audio/dad/manifest.js.
+  const DX_KEYS = ['Space', 'Enter', 'NumpadEnter', 'Backspace', 'KeyP'];
+  const MISSIONS = [
+    { kind: 'start', name: 'Starting a chapter', when: 'Plays when he begins a chapter.' },
+    { kind: 'return', name: 'Welcome back', when: 'Plays when he comes back to the game.' },
+    { kind: 'hard', name: 'After a hard stage', when: 'Plays after a one-star stage, or after he loses every heart.' },
+    { kind: 'done', name: 'Finishing a level', when: 'Plays when he finishes a level.' }];
+  const RANKS = [[0, 'Rookie Dad'], [5, 'Field Reporter'], [10, 'Dispatch Rider'], [15, 'Courier General']], TOP_RANK = 'Chief of the Dispatch';
+  // The built-in letters numbered 1 to 18 in story.js order (start, return, hard, done), then the parent's own letters.
+  function dadLetters() {
+    const L0 = SD().letters || {}, out = []; let num = 0;
+    MISSIONS.forEach((m, mi) => (L0[m.kind] || []).forEach((text, i) => out.push({ text, kind: m.kind, mission: mi, n: i + 1, of: L0[m.kind].length, num: ++num })));
+    const own = Learn.notes(); own.forEach((nt, i) => out.push({ text: nt.text, kind: nt.when || 'any', mission: MISSIONS.length, n: i + 1, of: own.length, own: true }));
+    return out;
+  }
+  const dadDone = lt => !!(Learn.dad.forText(lt.text) || Learn.dad.fileFor(lt.text));
+  const dadFileName = lt => lt.own ? 'dad_own_' + Learn.dad.key(lt.text).slice(1) : 'dad_' + String(lt.num).padStart(2, '0');
+  const dadScript = t => esc(String(t)).replace(/\{(full)?name\}/g, '<span class="dxscout">scout</span>');
+  function dadRank() {
+    const all = dadLetters().filter(x => !x.own), done = all.filter(dadDone).length;
+    let name = RANKS[0][1], next = null;
+    for (const [k, r] of RANKS) if (done >= k) name = r; else if (!next) next = [k, r];
+    if (all.length && done >= all.length) { name = TOP_RANK; next = null; } else if (!next) next = [all.length, TOP_RANK];
+    return { done, total: all.length, name, next };
+  }
+  const extOf = type => /mp4|m4a|aac/.test(type) ? 'm4a' : /mpeg|mp3/.test(type) ? 'mp3' : /ogg/.test(type) ? 'ogg' : /wav/.test(type) ? 'wav' : 'webm';
+  function downloadTake(name, blob) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    if (document.body && document.body.appendChild) document.body.appendChild(a); a.click(); if (a.remove) a.remove();
+  }
+  function openDispatch() {
+    stopVoice(); $('dialog').style.display = 'none'; $('hud').style.display = $('prog').style.display = 'none'; mode = 'menu';
+    M = { view: 'dispatch', dsel: 0 }; renderMenu();
+    Learn.dad.ready.then(() => { if (mode === 'menu' && (M.view === 'dispatch' || M.view === 'dadone')) renderMenu(); });   // takes load from storage a moment later
+  }
+  const dispatchRows = () => [...dadLetters().map((lt, i) => ({ act: 'letter', i, lt })),
+    ...Learn.dad.list().filter(r => !dadLetters().some(x => x.text === r.text)).map(r => ({ act: 'orphan', r })), { act: 'back' }];
+  function renderDispatch(el) {
+    const lts = dadLetters(), rk = dadRank(), rows = dispatchRows(); M.dsel = Math.min(M.dsel, rows.length - 1);
+    const row = (r, i, inner) => `<div class="item dxrow${i === M.dsel ? ' sel' : ''}" data-dx="${i}">${inner}</div>`;
+    let html = `<h1>Dad's Dispatch</h1><div class="dxrank"><span class="dxbadge">${esc(rk.name)}</span><span class="dxcount">${rk.done} of ${rk.total} letters recorded</span>` +
+      `<span class="dxnext">${rk.next ? `${rk.next[0] - rk.done} more to ${esc(rk.next[1])}` : 'Every letter recorded'}</span></div>` +
+      `<div class="dxstars">${lts.filter(x => !x.own).map(x => dadDone(x) ? '<b>★</b>' : '☆').join('')}</div>` +
+      (M.msg ? `<div class="wbmsg">${esc(M.msg)}</div>` : '') +
+      '<div class="dxhow">Click a letter, press <b>Space</b> to record and <b>Space</b> to stop, listen, then <b>Enter</b> to keep or <b>Backspace</b> to redo. ' +
+      'Each kept take downloads as a file (dad_01 to dad_18). <b>A take plays only in this browser on this computer</b> until its file is added to the game files; then it plays on every device. ↑ ↓ and Enter work too; Esc goes back.</div>' +
+      (Learn.dad.available() ? '' : '<div class="dxwarn">This browser cannot keep takes (a private window?). Takes still download as files.</div>');
+    const groups = [...MISSIONS.map((m, mi) => ({ mi, title: `Mission ${mi + 1}: ${m.name}`, when: m.when })), { mi: MISSIONS.length, title: 'Your own letters', when: 'The letters you wrote on the parent screen. They play only from a take recorded here, or once added to the game files.' }];
+    for (const g of groups) {
+      const idx = rows.map((r, i) => r.act === 'letter' && r.lt.mission === g.mi ? i : -1).filter(i => i >= 0); if (!idx.length) continue;
+      const d = idx.filter(i => dadDone(rows[i].lt)).length;
+      html += `<div class="dxm"><div class="dxmt"><b>${esc(g.title)}</b><span>${d} of ${idx.length} recorded</span></div><div class="dxbar"><div style="width:${Math.round(100 * d / idx.length)}%"></div></div><div class="dxwhen">${esc(g.when)}</div>` +
+        idx.map(i => { const lt = rows[i].lt; return row(rows[i], i, `<span class="dxst">${dadDone(lt) ? '★' : '☆'}</span><span class="dxnum">${lt.own ? '' : lt.num + '.'}</span> ${dadScript(lt.text)}`); }).join('') + '</div>';
+    }
+    const orph = rows.map((r, i) => r.act === 'orphan' ? i : -1).filter(i => i >= 0);
+    if (orph.length) html += '<h2>Takes for words no longer in any letter (they never play; ✕ or click deletes one)</h2>' + orph.map(i => row(rows[i], i, `🗑 ${esc(rows[i].r.text)}`)).join('');
+    html += row(rows[rows.length - 1], rows.length - 1, 'Back to the parent screen');
+    el.innerHTML = html;
+    const els = el.querySelectorAll ? el.querySelectorAll('[data-dx]') : [];
+    els.forEach && els.forEach(d => { d.onclick = () => { M.dsel = +d.getAttribute('data-dx'); dispatchAct(); }; });
+    const cur = el.querySelectorAll ? el.querySelectorAll('.dxrow')[M.dsel] : null; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
+  }
+  function dispatchAct() {
+    const r = dispatchRows()[M.dsel]; if (!r) return;
+    if (r.act === 'letter') openDadLetter(r.i);
+    else if (r.act === 'orphan') Learn.dad.del(r.r.key).catch(() => {}).then(() => renderMenu());
+    else { M = { sel: 0, view: 'parent', psel: 1 }; renderMenu(); }
+  }
+  function stepDispatch() {
+    const n = dispatchRows().length;
+    if (hit('up')) { M.dsel = (M.dsel + n - 1) % n; renderMenu(); }
+    if (hit('down')) { M.dsel = (M.dsel + 1) % n; renderMenu(); }
+    if (hit('a')) dispatchAct();
+    else if (hit('b') || hit('start')) { M = { sel: 0, view: 'parent', psel: 1 }; renderMenu(); }
+  }
+  function openDadLetter(i, msg) { stopVoice(); M = { view: 'dadone', cur: i, D: { state: 'idle' }, bsel: 0, msg: msg || '' }; renderMenu(); }
+  function renderDadOne(el) {
+    const lts = dadLetters(), lt = lts[M.cur], D = M.D, take = Learn.dad.forText(lt.text), file = Learn.dad.fileFor(lt.text), rk = dadRank();
+    const g = lt.own ? 'Your own letter' : `Mission ${lt.mission + 1}: ${MISSIONS[lt.mission].name}`;
+    const btns = D.state === 'recording' ? [['stop', '■ Stop', 'Space']]
+      : D.state === 'take' ? [['playtake', '▶ Play it back', 'P'], ['keep', '✓ Keep', 'Enter'], ['redo', '↺ Redo', 'Backspace'], ['discard', 'Discard']]
+      : [['rec', '● Record', 'Space'], ...(take || file ? [['play', '▶ Play saved', 'P']] : []), ['import', 'Use an audio file instead'], ...(take ? [['del', 'Delete the take in this browser']] : []),
+        ['prev', '◀ Previous letter'], ['next', 'Next letter ▶'], ['back', 'Back to the list', 'Esc']];
+    M.btns = btns; if (M.bsel >= btns.length) M.bsel = 0;
+    const when = x => new Date(x).toLocaleString();
+    const status = D.state === 'recording' ? '<span class="dxrecdot">●</span> Recording <span id="dxtimer">0:00</span>   (Space to stop)'
+      : D.state === 'take' ? 'Listen back. Enter keeps it, Backspace records it again.'
+      : take ? `★ Recorded in this browser on ${esc(when(take.t))}` : file ? `★ In the game files: ${esc(file)}` : '☆ Not recorded yet';
+    el.innerHTML = `<div class="dxtop"><span class="dxbadge small">${esc(rk.name)}</span> ${rk.done} of ${rk.total} recorded   ·   ${esc(g)}   ·   letter ${lt.n} of ${lt.of}</div>` +
+      `<div class="dxscript">${dadScript(lt.text)}</div>` +
+      '<div class="dxsay">Read it aloud. Say "scout" where the codename goes: on screen he sees his codename. "Love, Dad" is part of the recording.</div>' +
+      `<div class="dxstatus">${status}</div>` + (M.msg ? `<div class="wbmsg">${esc(M.msg)}</div>` : '') +
+      '<div class="dxbtns">' + btns.map(([id, label, k], i) => `<button class="dxb${i === M.bsel ? ' sel' : ''}" data-b="${id}">${label}${k ? ` <span class="dxkey">${k}</span>` : ''}</button>`).join('') + '</div>' +
+      `<div class="dxfile">Kept takes download as <b>${dadFileName(lt)}</b> (.webm, .m4a or the file's own type). Key in audio/dad/manifest.js: <b>${Learn.dad.key(lt.text)}</b></div>`;
+    const bs = el.querySelectorAll ? el.querySelectorAll('[data-b]') : [];
+    bs.forEach && bs.forEach(b => { b.onclick = ev => { if (ev && ev.currentTarget && ev.currentTarget.blur) ev.currentTarget.blur(); dadAct(b.getAttribute('data-b')); }; });
+  }
+  async function dxRecord() {
+    stopVoice(); M.msg = '';
+    const md = typeof navigator !== 'undefined' && navigator.mediaDevices, view = M;
+    if (!md || !md.getUserMedia || typeof MediaRecorder === 'undefined') { M.msg = 'This browser cannot record. Use "Use an audio file instead".'; return renderMenu(); }
+    let stream; try { stream = await md.getUserMedia({ audio: true }); } catch (e) { M.msg = 'The microphone was not allowed. Allow it for this page (the icon in the address bar), then press Record again.'; return renderMenu(); }
+    if (M !== view || M.view !== 'dadone') { stream.getTracks().forEach(t => t.stop()); return; }   // left the letter while the browser asked
+    const type = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t));
+    const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined), chunks = [], D = { state: 'recording', rec: mr, t0: Date.now() };
+    mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    mr.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      if (D.cancel || M.D !== D) return;
+      D.take = { blob: new Blob(chunks, { type: String(mr.mimeType || type || 'audio/webm').split(';')[0] }), source: 'mic' }; D.state = 'take'; M.bsel = 1; renderMenu();
+      playDad(null, D.take.blob);   // plays the take back at once
+    };
+    M.D = D; M.bsel = 0; mr.start(); renderMenu();
+  }
+  function dxCancel() { const D = M.D; if (!D) return; D.cancel = true; try { if (D.rec && D.rec.state !== 'inactive') D.rec.stop(); } catch (e) {} stopVoice(); }
+  function dxKeep() {
+    const lt = dadLetters()[M.cur], take = M.D.take; if (!take) return;
+    stopVoice(); const name = dadFileName(lt) + '.' + (take.ext || extOf(take.blob.type || '')), before = dadRank().name, cur = M.cur;
+    downloadTake(name, take.blob);
+    M.D = { state: 'saving' };
+    return Learn.dad.put(lt.text, lt.kind, take.blob, take.source).then(() => true, () => false).then(ok => {
+      const lts = dadLetters(), rk = dadRank(); let nx = -1;
+      for (let k = 1; k < lts.length; k++) { const j = (cur + k) % lts.length; if (!dadDone(lts[j])) { nx = j; break; } }
+      const msg = `Kept. ${name} is in your downloads.` + (ok ? '' : ' This browser could not keep a copy, so it does not play here.') + (rk.name !== before ? ` New rank: ${rk.name}!` : '');
+      if (nx < 0) { M = { view: 'dispatch', dsel: cur, msg: msg + ' Every letter is recorded.' }; renderMenu(); }
+      else openDadLetter(nx, msg + ' The next letter to record is open.');
+    });
+  }
+  function dxImport() {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'audio/*'; if (inp.style) inp.style.display = 'none';
+    inp.onchange = () => {
+      const f = inp.files && inp.files[0]; if (inp.remove) inp.remove(); if (!f || M.view !== 'dadone') return;
+      const m = /\.([a-z0-9]{2,4})$/i.exec(f.name || '');
+      M.D = { state: 'take', take: { blob: f, source: 'file', ext: m ? m[1].toLowerCase() : null } }; M.bsel = 1; M.msg = ''; renderMenu(); playDad(null, f);
+    };
+    if (document.body && document.body.appendChild) document.body.appendChild(inp); inp.click();
+  }
+  function dadAct(id) {
+    const lts = dadLetters(), lt = lts[M.cur], D = M.D, take = Learn.dad.forText(lt.text), file = Learn.dad.fileFor(lt.text);
+    if (D.state === 'saving') return;
+    if (id === 'rec') return dxRecord();
+    if (id === 'stop') { if (D.rec && D.rec.state !== 'inactive') D.rec.stop(); return; }
+    if (id === 'playtake') return void (D.take && playDad(null, D.take.blob));
+    if (id === 'play') return void playDad(take ? null : file, take && take.blob);
+    if (id === 'keep') return dxKeep();
+    if (id === 'redo') { stopVoice(); M.D = { state: 'idle' }; return dxRecord(); }
+    if (id === 'discard') { stopVoice(); M.D = { state: 'idle' }; M.bsel = 0; return renderMenu(); }
+    if (id === 'import') return dxImport();
+    if (id === 'del') return void (take && Learn.dad.del(take.key).catch(() => {}).then(() => renderMenu()));
+    if (id === 'prev' || id === 'next') { dxCancel(); return openDadLetter((M.cur + (id === 'next' ? 1 : lts.length - 1)) % lts.length); }
+    if (id === 'back') { dxCancel(); const c = M.cur; M = { view: 'dispatch', dsel: c }; return renderMenu(); }
+  }
+  function stepDadOne() {
+    const D = M.D, n = (M.btns || []).length;
+    if (D.state === 'recording') {
+      const s = Math.floor((Date.now() - D.t0) / 1000), txt = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'), tm = $('dxtimer');
+      if (tm && tm.textContent !== txt) tm.textContent = txt;
+      if (s >= 180) dadAct('stop');   // three minutes at most
+    }
+    // Keyboard: Space records or stops (and records again after a take), Enter keeps a take, Backspace redoes it, P plays.
+    if (hit('rawSpace')) return dadAct(D.state === 'recording' ? 'stop' : D.state === 'take' ? 'redo' : 'rec');
+    if (hit('rawBackspace')) { if (D.state === 'take') dadAct('redo'); return; }
+    if (hit('rawKeyP')) return dadAct(D.state === 'take' ? 'playtake' : 'play');
+    if (hit('rawEnter') || hit('rawNumpadEnter')) return D.state === 'take' ? dadAct('keep') : n && dadAct(M.btns[M.bsel][0]);
+    // Controller (and arrow keys): move along the buttons, ✕ presses, ○ goes back to the list.
+    if (n && (hit('left') || hit('up'))) { M.bsel = (M.bsel + n - 1) % n; renderMenu(); }
+    if (n && (hit('right') || hit('down'))) { M.bsel = (M.bsel + 1) % n; renderMenu(); }
+    if (hit('a') && n) return dadAct(M.btns[M.bsel][0]);
+    if (hit('b') || hit('start')) return dadAct('back');
+  }
 
   // ---------- codename ceremony: one word from each list in data/story.js, chosen with the D-pad ----------
   const NAME_STEPS = [{ key: 'adjectives', title: 'Pick a word that describes you', cols: 5 }, { key: 'animals', title: 'Pick an animal', cols: 5 }, { key: 'actions', title: 'Pick what you are doing', cols: 2 }];
@@ -575,6 +809,7 @@
   if (jump !== null && window.LEVELS[+jump]) loadLevel(+jump); else openMenu();
   if (jump === null && view === 'workbench') { M.sel = M.items.findIndex(it => it.act === 'workbench'); pressed.a = true; stepMenu(); delete pressed.a; }   // ?view=workbench opens the Workbench
   if (jump === null && view === 'parent') openParent();   // ?view=parent opens the parent screen
+  if (jump === null && view === 'dispatch') openDispatch();   // ?view=dispatch opens Dad's Dispatch (recording Dad's voice)
   if (jump === null && view === 'codename' && SD().codenames) namingCeremony(openMenu, openMenu);   // ?view=codename shows the ceremony
   loop();
 })();
