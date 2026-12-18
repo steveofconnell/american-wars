@@ -25,7 +25,7 @@
     if (p) {
       const b = i => p.buttons[i] && p.buttons[i].pressed, ax = p.axes;
       now.up = b(12) || ax[1] < -.5; now.down = b(13) || ax[1] > .5; now.left = b(14) || ax[0] < -.5; now.right = b(15) || ax[0] > .5;
-      now.a = b(0); now.b = b(1); now.x = b(2); now.start = b(9);   // Cross, Circle, Square, Options
+      now.a = b(0); now.b = b(1); now.x = b(2) || b(3) || b(5) || b(7); now.start = b(9);   // Cross, Circle, Square (Triangle, R1, R2 also toss), Options
     }
     for (const k in now) if (now[k] && !padPrev[k]) pressed[k] = true;
     pad = padPrev = now;
@@ -185,7 +185,7 @@
     }
     if (P.inv > 0) P.inv--;
     if (P.cool > 0) P.cool--;
-    if (hit('x') && P.cool === 0 && L.tool) { const m = Math.hypot(P.dx, P.dy) || 1; shots.push({ x: P.x, y: P.y - 4, vx: P.dx / m * 3.2, vy: P.dy / m * 3.2, life: 34 }); P.cool = 18; }
+    if ((hit('x') || hit('n3')) && P.cool === 0 && L.tool) { const m = Math.hypot(P.dx, P.dy) || 1; shots.push({ x: P.x, y: P.y - 4, vx: P.dx / m * 3.2, vy: P.dy / m * 3.2, life: 34 }); P.cool = 18; }
 
     for (const s of shots) {
       s.x += s.vx; s.y += s.vy; s.life--;

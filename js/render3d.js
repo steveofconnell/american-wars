@@ -137,7 +137,7 @@
     }
     marker.visible = !!st.near && st.near.kind === 'npc';
     if (marker.visible) marker.position.set(st.near.x / T, 1.5 + Math.sin(t * 4) * .05, st.near.y / T);
-    while (shotPool.length < shots.length) { const s = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), mat(0xf4ead0)); s.castShadow = true; scene.add(s); shotPool.push(s); }
+    while (shotPool.length < shots.length) { const s = new THREE.Mesh(new THREE.SphereGeometry(.2, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe066 })); s.castShadow = true; scene.add(s); shotPool.push(s); }
     shotPool.forEach((s, i) => { s.visible = i < shots.length; if (s.visible) s.position.set(shots[i].x / T, .6, shots[i].y / T + .25); });
 
     const pos = water.geometry.attributes.position;
